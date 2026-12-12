@@ -2,10 +2,11 @@
 (function () {
   "use strict";
 
-  var VER = "173";
+  var VER = "174";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
+  function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
   var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = notPend(DATA.films), SERIES = notPend(DATA.series), PICKS = notPend(DATA.picks), MODERN = notPend(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
@@ -468,6 +469,7 @@
     }
     var list = ALLITEMS().filter(function (it) {
       if (it.kind !== "film") return false;
+      if (it.geo !== "verified") return false;
       if (kind === "all") return true;
       if (kind === "modern" && dec !== "all" && String(it.year).slice(0, 3) + "0s" !== dec) return false;
       if (kind === "modern") return !!it.modern && (region === "all" || it.region === region);
@@ -480,7 +482,7 @@
     });
     var chips = [["all", "كل الأفلام"], ["arabic", "أفلام عربية"], ["foreign", "أفلام أجنبية"], ["modern", "أفلام حديثة"], ["classic", "أفلام كلاسيكية"], ["sub", "مترجم"], ["doc", "وثائقي"]];
     var extraChips = [["#/section/series", "مسلسلات"], ["#/section/picks", "حلقات مختارة"]];
-    var h = '<div class="page-head"><h1>المكتبة</h1><div class="sub"><span>' + ARABIC.length + ' فيلم عربي · ' + (COUNTS.modern || MODERN.length) + ' فيلم حديث · ' + (COUNTS.classic || FILMS.length) + ' فيلم كلاسيكي · ' + (COUNTS.series || SERIES.length) + ' مسلسل · ' + (COUNTS.episodes || 0) + ' حلقة · من أرشيف الإنترنت وقنوات رسمية</span></div></div>';
+    var h = '<div class="page-head"><h1>المكتبة</h1><div class="sub"><span>' + ARABIC.length + ' فيلم عربي · ' + verifiedOnly(MODERN).length + ' فيلم حديث · ' + verifiedOnly(FILMS).length + ' فيلم كلاسيكي · ' + verifiedOnly(SERIES).length + ' مسلسل · ' + vEpisodes() + ' حلقة · من أرشيف الإنترنت وقنوات رسمية</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:14px">' + chips.map(function (c) {
       return '<a class="chip ' + (c[0] === kind ? "on" : "") + '" href="#/films' + (c[0] === "all" ? "" : "?k=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + extraChips.map(function (c) {
