@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "206";
+  var VER = "207";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -735,7 +735,7 @@
     } else if (it.yt) {
       h = '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(\'https://i.ytimg.com/vi/' + it.yt + '/hqdefault.jpg\')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.title) + '</span></button></div>';
     } else if (it.url) {
-      h = '<div class="player-wrap fade-in"><video id="player" controls playsinline preload="metadata"><source src="' + esc(it.url) + '" type="video/mp4"></video></div>';
+      h = '<div class="player-wrap fade-in"><video id="player" controls playsinline preload="metadata"><source src="' + esc(it.url) + '"' + (/\.mkv(\?|$)/i.test(it.url) ? '' : ' type="video/mp4"') + '></video></div>';
     }
     h += '<div class="page-head"><h1>' + esc(it.title) + '</h1><div class="sub"><span class="pill">' + (ATYPES[it.type] || "أرشيف") + "</span>" +
       (it.year ? "<span>" + esc(it.year) + "</span>" : "") + (it.dur ? "<span>·</span><span>" + fmtDur(it.dur) + "</span>" : "") +
