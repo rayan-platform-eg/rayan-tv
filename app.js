@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "166";
+  var VER = "167";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = notPend(DATA.films), SERIES = notPend(DATA.series), PICKS = notPend(DATA.picks), MODERN = notPend(DATA.modern), ARABIC = notPend(DATA.arabic), SUBBED = notPend(DATA.subtitled), LIVECH = DATA.livech || [];
