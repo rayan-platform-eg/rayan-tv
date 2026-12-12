@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "216";
+  var VER = "217";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -257,7 +257,9 @@
       var d = sectionData(k);
       if (!d) return;
       var parts = [];
-      var itN = (d.items && d.items.length) || (SECCOUNT[k] ? (COUNTS[SECCOUNT[k]] || 0) : 0);
+      // count only what is actually shown: an empty (all-unverified) section must
+      // read "قريبًا", never a stored total of hidden items.
+      var itN = d.items ? d.items.length : (SECCOUNT[k] ? (COUNTS[SECCOUNT[k]] || 0) : 0);
       if (itN) parts.push(itTxt(itN));
       if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
       if (!parts.length) parts.push("قريبًا");
@@ -904,6 +906,7 @@
     var h = '<div class="page-head"><h1>الأقسام</h1><div class="sub"><span>كل قسم لوحده</span></div></div>';
     var shown = SECTIONS.filter(function (x) {
       if (x[0] === "series-foreign") return seriesOf("foreign").length > 0;
+      if (x[0] === "series-ar") return seriesOf("ar").length > 0;
       if (x[0] === "kids" || x[0] === "religion" || x[0] === "sport") return channelsOf(x[0]).length > 0;
       return true;
     });
