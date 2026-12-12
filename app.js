@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "184";
+  var VER = "185";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -1602,7 +1602,7 @@
             '<div class="sr-s">التردد ' + f.f + ' · ' + (f.p || "") + ' · ' + (f.s || "") + ' · FEC ' + (f.e || "") + '</div>' +
             '<div class="sr-s">آخر تحديث: ' + FREQ.updated + ' · ' + FREQ.src + '</div></div></div>';
         };
-        var mine = CHANNELS.filter(function (c) { return hit(c.name) && FREQ.ours[c.id]; });
+        var mine = ALLCH.filter(function (c) { return hit(c.name) && FREQ.ours[c.id]; });
         if (mine.length) fh += '<div class="sr-group"><h4>التردد</h4>' + mine.slice(0, 4).map(function (c) { return fcard(c.name, FREQ.ours[c.id]); }).join("") + "</div>";
         var lat = FREQ.alias ? fq.split(" ").map(function (w) { return FREQ.alias[w] || w; }).join(" ") : fq;
         var toks = normAr(lat).split(" ").filter(Boolean);
