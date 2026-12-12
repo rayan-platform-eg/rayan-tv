@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "59";
+  var VER = "60";
   var CHANNELS = DATA.channels || [], FILMS = DATA.films || [], SERIES = DATA.series || [], PICKS = DATA.picks || [], MODERN = DATA.modern || [], ARABIC = DATA.arabic || [], SUBBED = DATA.subtitled || [], LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
