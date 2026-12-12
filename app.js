@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "168";
+  var VER = "169";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = notPend(DATA.films), SERIES = notPend(DATA.series), PICKS = notPend(DATA.picks), MODERN = notPend(DATA.modern), ARABIC = notPend(DATA.arabic), SUBBED = notPend(DATA.subtitled), LIVECH = DATA.livech || [];
@@ -319,7 +319,7 @@
   function chNo(c) { return (typeof NUMS !== "undefined" && NUMS[c.id]) || c.num; }
   function chRow(c) {
     return '<a class="ch-row" href="#/channel/' + c.id + '">' +
-      '<span class="cr-num">' + c.num + '</span>' +
+      (c.num ? '<span class="cr-num">' + c.num + '</span>' : '') +
       logo(c, "sm") +
       '<span class="cr-main"><span class="cr-name" dir="auto">' + esc(c.name) + '</span>' +
       '<span class="cr-sub"><i class="live-dot"></i>مباشر · ' + esc(c.catName) + '</span></span>' +
