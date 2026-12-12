@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "187";
+  var VER = "188";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -286,7 +286,8 @@
           '<span class="sb-n">' + esc(x[1]) + '</span></a>';
       }).join("") + "</div>" +
       '<div class="live-count">شغال دلوقتي: ' + arD(ALLITEMS().length + CHANNELS.length) +
-        ' · لسه بيتفحص: ' + arD(Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)))) + "</div></section>";
+        ' · لسه بيتفحص: ' + arD(Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)))) + "</div>" +
+      '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
     /* 2) كمّل من حيث وقفت */
     var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
       .filter(function (x) { return x.it && getProgress(x.it.id); }).slice(0, 10);
@@ -1154,6 +1155,31 @@
     return h;
   }
 
+  function lastUpdTxt() {
+    var t = [DATA.liveCheckedAt, DATA.geoCheckedAt].filter(Boolean).sort().pop() || "";
+    return t ? t.replace("T", " ").slice(0, 16) : "—";
+  }
+  function viewStatus() {
+    var vc = CHANNELS.filter(function (c) { return c.geo === "verified"; }).length;
+    var vl = CHANNELS.filter(function (c) { return c.geo === "verified" && c.live; }).length;
+    var q = Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)));
+    var fu = (window.FREQ && FREQ.updated) ? FREQ.updated : "—";
+    var fs = (window.FREQ && FREQ.src) ? FREQ.src : "";
+    var rows = [
+      ["آخر فحص للقنوات", DATA.liveCheckedAt ? DATA.liveCheckedAt.replace("T", " ").slice(0, 16) : "—"],
+      ["آخر تحديث لجدول الترددات", fu + (fs ? " · " + fs : "")],
+      ["قنوات متحققة", arD(vc) + " · شغالة دلوقتي: " + arD(vl)],
+      ["أفلام ومسلسلات متحققة", arD(ALLITEMS().length)],
+      ["في قائمة الفحص (مش معروض)", arD(q)],
+      ["نسخة الموقع", arD(String(VER))]
+    ];
+    var h = '<div class="page-head"><h1>حالة المنصة</h1><div class="sub"><span>الأرقام دي بتتحدث لوحدها من غير تدخل</span></div></div>' +
+      '<section class="sec-home">' + rows.map(function (r) {
+        return '<div class="live-count" style="display:flex;justify-content:space-between;gap:12px"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
+      }).join("") + "</section>";
+    return h;
+  }
+
   function notFound() {
     return '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>الصفحة مش موجودة</h3><p>يمكن الرابط قديم.</p><a class="btn btn-solid" href="#/">الرئيسية</a></div>';
   }
@@ -1257,6 +1283,7 @@
     else if (seg[0] === "rcv") h = viewRcv(seg[1]);
     else if (seg[0] === "saved") h = viewSaved();
     else if (seg[0] === "settings") h = viewSettings();
+    else if (seg[0] === "status") h = viewStatus();
     else h = notFound();
     app.innerHTML = h;
     toArDigits(app);
