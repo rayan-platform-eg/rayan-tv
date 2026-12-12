@@ -1,4 +1,4 @@
-const CACHE = "sahra-v205";
+const CACHE = "sahra-v206";
 const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./data.js", "./manifest.webmanifest", "./fonts/cairo-400.woff2", "./icons/icon-192.png", "./icons/rayan-tv-wordmark.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
