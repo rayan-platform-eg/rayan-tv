@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "169";
+  var VER = "170";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = notPend(DATA.films), SERIES = notPend(DATA.series), PICKS = notPend(DATA.picks), MODERN = notPend(DATA.modern), ARABIC = notPend(DATA.arabic), SUBBED = notPend(DATA.subtitled), LIVECH = DATA.livech || [];
@@ -363,8 +363,9 @@
     var ch = chById(id);
     if (!ch) return notFound();
     LASTCH = id;
-    var src = ch.vid ? ytUrl(ch.vid, "autoplay=1&enablejsapi=1")
-      : ("https://www.youtube.com/embed/live_stream?channel=" + ch.yid + "&autoplay=1&rel=0&playsinline=1&origin=" + encodeURIComponent(location.origin));
+    if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>القناة مش بتبثّ دلوقتي</h2>' +
+      '<p>' + esc(ch.name) + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
+    var src = ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
     var force = (parseHash().q || {}).force === "1";
     if (ch.offline && !force) {
@@ -387,7 +388,7 @@
       '<div class="pl-overlay" id="plOverlay" hidden>' +
         '<button class="pl-ic" id="plBack" aria-label="رجوع">' + ico("back") + '</button>' +
         '<span class="pl-ov-name" dir="auto">' + esc(ch.name) + '</span>' +
-        '<span class="pl-ov-num">' + (NUMS[ch.id] || ch.num) + '</span>' +
+        (NUMS[ch.id] || ch.num ? '<span class="pl-ov-num">' + (NUMS[ch.id] || ch.num) + '</span>' : '') +
         '<button class="pl-ic" id="plFs" aria-label="تكبير">' + ico("expand") + '</button>' +
       '</div>' +
       '<div class="pl-nav-fs" id="plFsNav"><a class="btn btn-soft" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">القناة التالية ›</a></div>' +
@@ -403,7 +404,7 @@
     var others = CHANNELS.filter(function (c) { return c.cat === ch.cat && c.id !== ch.id; })
       .sort(function (a, b) { return (a.num || 0) - (b.num || 0); }).slice(0, 12);
     if (others.length) h += '<div class="pl-more">' + others.map(function (c) {
-      return '<a class="pm-item" href="#/channel/' + c.id + '"><span class="pm-num">' + c.num + '</span><span class="pm-name" dir="auto">' + esc(c.name) + '</span></a>';
+      return '<a class="pm-item" href="#/channel/' + c.id + '">' + (c.num ? '<span class="pm-num">' + c.num + '</span>' : '') + '<span class="pm-name" dir="auto">' + esc(c.name) + '</span></a>';
     }).join("") + '</div>';
     h += '<div class="pl-fallback"><a class="pl-fb" href="' + (ch.vid ? "https://www.youtube.com/watch?v=" + ch.vid : "https://www.youtube.com/channel/" + ch.yid) + '" target="_blank" rel="noopener">لو مش شغال؟ افتح البث على يوتيوب</a></div>';
     var lastn = read("lastch", 0), lastRow = lastn && GUIDE ? recvList()[lastn - 1] : null;
@@ -1043,7 +1044,7 @@
       '<span class="rcv-no">' + r.num + '</span><span class="rcv-name">' + esc(r.n) + "</span></div>";
     if (ch) {
       var src = ch.vid ? ytUrl(ch.vid, "autoplay=1&enablejsapi=1")
-        : "https://www.youtube.com/embed/live_stream?channel=" + ch.yid + "&autoplay=1&rel=0&playsinline=1&vq=hd1080&enablejsapi=1";
+        : "";
       h += '<div class="rcv-player fade-in" id="tvStage" data-vid="' + ch.vid + '" data-name="' + esc(ch.name) + '" data-cid="' + ch.id + '"><div id="tvHost" class="lc-host"></div><div class="pblock" id="pblock" hidden>' +
         '<div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3>' +
         '<p>ده بيحصل لما يوتيوب يشك إن الاتصال آلي. جرّب تفتحه على يوتيوب، أو شوف قناة تانية.</p>' +
