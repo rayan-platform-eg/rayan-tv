@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "56";
+  var VER = "59";
   var CHANNELS = DATA.channels || [], FILMS = DATA.films || [], SERIES = DATA.series || [], PICKS = DATA.picks || [], MODERN = DATA.modern || [], ARABIC = DATA.arabic || [], SUBBED = DATA.subtitled || [], LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
@@ -221,6 +221,7 @@
   }
 
   var CATS = [["all", "الكل"], ["news", "أخبار"], ["general", "عام"], ["doc", "وثائقي"], ["religion", "ديني"], ["sport", "رياضة"], ["kids", "أطفال"]];
+  function chNo(c) { return (typeof NUMS !== "undefined" && NUMS[c.id]) || c.num; }
   function chRow(c) {
     return '<a class="ch-row" href="#/channel/' + c.id + '">' +
       '<span class="cr-num">' + c.num + '</span>' +
@@ -251,6 +252,7 @@
     draw();
   }
   function viewChannels(cat) {
+    if (!GUIDE) loadGuide(function () { render(); });
     cat = cat || "all";
     var list = CHANNELS.filter(function (c) { return cat === "all" || c.cat === cat; });
     var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + list.length + ' قناة شغالة</span></div></div>';
