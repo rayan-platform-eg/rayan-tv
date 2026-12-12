@@ -1,0 +1,810 @@
+{
+ "generated": "2026-12-12T15:52:17.885Z",
+ "note": "Arabic films removed on a geo-block report that turned out unreliable; restore the ones re-verified as PLAYABLE.",
+ "count": 32,
+ "films": [
+  {
+   "id": "ar-QaqPpzW0mWg",
+   "kind": "film",
+   "arabic": true,
+   "ar": "آنسات وسيدات",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "QaqPpzW0mWg",
+   "dur": 4920,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/QaqPpzW0mWg/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=QaqPpzW0mWg",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-dZWhhX4wbuo",
+   "kind": "film",
+   "arabic": true,
+   "ar": "السلخانة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "dZWhhX4wbuo",
+   "dur": 7740,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/dZWhhX4wbuo/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=dZWhhX4wbuo",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-_RCsZfW6G4c",
+   "kind": "film",
+   "arabic": true,
+   "ar": "غراميات امرأة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "_RCsZfW6G4c",
+   "dur": 4860,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/_RCsZfW6G4c/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=_RCsZfW6G4c",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-yfCmXZZTW50",
+   "kind": "film",
+   "arabic": true,
+   "ar": "كيدهن عظيم",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "yfCmXZZTW50",
+   "dur": 3480,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/yfCmXZZTW50/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=yfCmXZZTW50",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-9Db4n-qjdNU",
+   "kind": "film",
+   "arabic": true,
+   "ar": "حياة أو موت",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "9Db4n-qjdNU",
+   "dur": 3420,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/9Db4n-qjdNU/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=9Db4n-qjdNU",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-5QZbl0Ukauo",
+   "kind": "film",
+   "arabic": true,
+   "ar": "المصلحة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "5QZbl0Ukauo",
+   "dur": 6660,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/5QZbl0Ukauo/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=5QZbl0Ukauo",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-mA5nrSZITZ8",
+   "kind": "film",
+   "arabic": true,
+   "ar": "مليان ضحك ومفاجآت",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "mA5nrSZITZ8",
+   "dur": 5100,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/mA5nrSZITZ8/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=mA5nrSZITZ8",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-d7_iKAokOy8",
+   "kind": "film",
+   "arabic": true,
+   "ar": "سر الغائب",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "d7_iKAokOy8",
+   "dur": 6840,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/d7_iKAokOy8/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=d7_iKAokOy8",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-G9XALppFXaQ",
+   "kind": "film",
+   "arabic": true,
+   "ar": "العسكري شبراوي",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "G9XALppFXaQ",
+   "dur": 5340,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/G9XALppFXaQ/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=G9XALppFXaQ",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-YJCpVV2s8nk",
+   "kind": "film",
+   "arabic": true,
+   "ar": "اقتل مراتي ولك تحياتي",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "YJCpVV2s8nk",
+   "dur": 8100,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/YJCpVV2s8nk/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=YJCpVV2s8nk",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-Dbj0tc9pll0",
+   "kind": "film",
+   "arabic": true,
+   "ar": "أحلام هند وكاميليا",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "Dbj0tc9pll0",
+   "dur": 5700,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/Dbj0tc9pll0/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=Dbj0tc9pll0",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-5nUylAhcZ1I",
+   "kind": "film",
+   "arabic": true,
+   "ar": "مين فينا الحرامي",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "5nUylAhcZ1I",
+   "dur": 6720,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/5nUylAhcZ1I/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=5nUylAhcZ1I",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-Xwo_OAIDU_M",
+   "kind": "film",
+   "arabic": true,
+   "ar": "أيام الغضب",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "Xwo_OAIDU_M",
+   "dur": 6420,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/Xwo_OAIDU_M/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=Xwo_OAIDU_M",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-LmKq1awvGXA",
+   "kind": "film",
+   "arabic": true,
+   "ar": "المدبح",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "LmKq1awvGXA",
+   "dur": 6060,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/LmKq1awvGXA/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=LmKq1awvGXA",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-OEnjvKJCgiw",
+   "kind": "film",
+   "arabic": true,
+   "ar": "سواق الأتوبيس بجوده مرممة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "OEnjvKJCgiw",
+   "dur": 6060,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/OEnjvKJCgiw/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=OEnjvKJCgiw",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar--edDNVjEAnI",
+   "kind": "film",
+   "arabic": true,
+   "ar": "هو والنساء",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "-edDNVjEAnI",
+   "dur": 4620,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/-edDNVjEAnI/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=-edDNVjEAnI",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-aHsyMjYbdeU",
+   "kind": "film",
+   "arabic": true,
+   "ar": "مستر كراتيه",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "aHsyMjYbdeU",
+   "dur": 5580,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/aHsyMjYbdeU/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=aHsyMjYbdeU",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-nj8Z54ulmEk",
+   "kind": "film",
+   "arabic": true,
+   "ar": "فطومة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "nj8Z54ulmEk",
+   "dur": 5400,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/nj8Z54ulmEk/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=nj8Z54ulmEk",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-Bh0X7Jawl-0",
+   "kind": "film",
+   "arabic": true,
+   "ar": "الشقة من حق الزوجة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "Bh0X7Jawl-0",
+   "dur": 5820,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/Bh0X7Jawl-0/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=Bh0X7Jawl-0",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-C7l6M4i1Uaw",
+   "kind": "film",
+   "arabic": true,
+   "ar": "إسماعيل يس في الجيش",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "C7l6M4i1Uaw",
+   "dur": 5640,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/C7l6M4i1Uaw/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=C7l6M4i1Uaw",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-eowlzU7C-hE",
+   "kind": "film",
+   "arabic": true,
+   "ar": "العايقة والدريسة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "eowlzU7C-hE",
+   "dur": 6540,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/eowlzU7C-hE/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=eowlzU7C-hE",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-ufaWRVCUjAU",
+   "kind": "film",
+   "arabic": true,
+   "ar": "صراع في الجبل",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "ufaWRVCUjAU",
+   "dur": 5220,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/ufaWRVCUjAU/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=ufaWRVCUjAU",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-WLhcvPfP7L4",
+   "kind": "film",
+   "arabic": true,
+   "ar": "الذي جمع الحب والظلم والانتقام في قصة واحدة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "WLhcvPfP7L4",
+   "dur": 6240,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/WLhcvPfP7L4/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=WLhcvPfP7L4",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-M1upZHiYsaA",
+   "kind": "film",
+   "arabic": true,
+   "ar": "الاحتياط واجب",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "M1upZHiYsaA",
+   "dur": 6300,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/M1upZHiYsaA/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=M1upZHiYsaA",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-Zi2qDgxkuFQ",
+   "kind": "film",
+   "arabic": true,
+   "ar": "الهلفوت.. حكاية الغلبان اللي بقى فتوة",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "Zi2qDgxkuFQ",
+   "dur": 6660,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/Zi2qDgxkuFQ/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=Zi2qDgxkuFQ",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-wEOx9hhYMWg",
+   "kind": "film",
+   "arabic": true,
+   "ar": "الراقصة والطبال",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "wEOx9hhYMWg",
+   "dur": 5280,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/wEOx9hhYMWg/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=wEOx9hhYMWg",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-zKaLSbqOxZc",
+   "kind": "film",
+   "arabic": true,
+   "ar": "دماء على النيل",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "zKaLSbqOxZc",
+   "dur": 5760,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/zKaLSbqOxZc/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=zKaLSbqOxZc",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-RA8GMM5ZiQA",
+   "kind": "film",
+   "arabic": true,
+   "ar": "صاحب صاحبه",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "RA8GMM5ZiQA",
+   "dur": 7560,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/RA8GMM5ZiQA/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=RA8GMM5ZiQA",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-wR1TgqBZqNA",
+   "kind": "film",
+   "arabic": true,
+   "ar": "حبي الوحيد",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "wR1TgqBZqNA",
+   "dur": 6540,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/wR1TgqBZqNA/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=wR1TgqBZqNA",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-OFoefGEOyRg",
+   "kind": "film",
+   "arabic": true,
+   "ar": "حب وحرمان",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "OFoefGEOyRg",
+   "dur": 6420,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/OFoefGEOyRg/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=OFoefGEOyRg",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-qzsUtvZl40k",
+   "kind": "film",
+   "arabic": true,
+   "ar": "أمهات في المنفى",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "qzsUtvZl40k",
+   "dur": 8640,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/qzsUtvZl40k/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=qzsUtvZl40k",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  },
+  {
+   "id": "ar-5mB7g4TdHzA",
+   "kind": "film",
+   "arabic": true,
+   "ar": "المعلمة سماح",
+   "en": "",
+   "year": "",
+   "noYear": true,
+   "genre": "عربي",
+   "yt": "5mB7g4TdHzA",
+   "dur": 6600,
+   "showDur": true,
+   "poster": "https://i.ytimg.com/vi/5mB7g4TdHzA/hqdefault.jpg",
+   "src": "https://www.youtube.com/watch?v=5mB7g4TdHzA",
+   "srcName": "ART أفلام",
+   "desc": "",
+   "lang": "ar"
+  }
+ ],
+ "seriesRemoved": [
+  {
+   "id": "ser-28-1",
+   "ar": "طلقتك نفسي",
+   "episodes": 46,
+   "reason": "episodes 1-10 geo-blocked in Egypt (verified from EG IP)",
+   "videos": [
+    {
+     "n": 1,
+     "yt": "6jIgV0Jmtms"
+    },
+    {
+     "n": 2,
+     "yt": "zh6jPcwTamw"
+    },
+    {
+     "n": 3,
+     "yt": "MV_agiRI6EY"
+    },
+    {
+     "n": 4,
+     "yt": "Dy0qAzfnWAc"
+    },
+    {
+     "n": 5,
+     "yt": "M4PuoZptMkE"
+    },
+    {
+     "n": 6,
+     "yt": "Q_FFbiH6SPI"
+    },
+    {
+     "n": 7,
+     "yt": "-J7yu4iiNdY"
+    },
+    {
+     "n": 8,
+     "yt": "PdW-LETaMrM"
+    },
+    {
+     "n": 9,
+     "yt": "fEtBdwwM3LI"
+    },
+    {
+     "n": 10,
+     "yt": "JzqvOhO70q4"
+    },
+    {
+     "n": 11,
+     "yt": "0ZOg6lxAvp0"
+    },
+    {
+     "n": 12,
+     "yt": "TIfJM6VdtmQ"
+    },
+    {
+     "n": 13,
+     "yt": "RFALgSeznQo"
+    },
+    {
+     "n": 14,
+     "yt": "GPKnPrMUSQA"
+    },
+    {
+     "n": 15,
+     "yt": "21JrhwBsq-w"
+    },
+    {
+     "n": 16,
+     "yt": "r37UB5IGH1Q"
+    },
+    {
+     "n": 17,
+     "yt": "PbPnF4DgAwI"
+    },
+    {
+     "n": 18,
+     "yt": "wai6CHlsJZw"
+    },
+    {
+     "n": 19,
+     "yt": "F9tY0St6BMU"
+    },
+    {
+     "n": 20,
+     "yt": "A1FLYPOAaJE"
+    },
+    {
+     "n": 21,
+     "yt": "rMmBE0M3mrA"
+    },
+    {
+     "n": 22,
+     "yt": "GjfOh6kMOJI"
+    },
+    {
+     "n": 23,
+     "yt": "0401kdKy5AU"
+    },
+    {
+     "n": 24,
+     "yt": "qRMnfMpLUFE"
+    },
+    {
+     "n": 25,
+     "yt": "4TSuUwKSFXE"
+    },
+    {
+     "n": 26,
+     "yt": "GnANW3wvAyc"
+    },
+    {
+     "n": 27,
+     "yt": "fubyS6sz-xM"
+    },
+    {
+     "n": 28,
+     "yt": "olFkmdFeX0Q"
+    },
+    {
+     "n": 29,
+     "yt": "LWeCyMSNco4"
+    },
+    {
+     "n": 30,
+     "yt": "brTOkjJ4JdM"
+    },
+    {
+     "n": 31,
+     "yt": "rdDTj_Ph8KQ"
+    },
+    {
+     "n": 32,
+     "yt": "mcM_XNcCNGg"
+    },
+    {
+     "n": 33,
+     "yt": "fanK6sIbMeM"
+    },
+    {
+     "n": 34,
+     "yt": "8A7I_WfeKII"
+    },
+    {
+     "n": 35,
+     "yt": "zoEiFnBeKJ0"
+    },
+    {
+     "n": 36,
+     "yt": "79IyMTPVhSM"
+    },
+    {
+     "n": 37,
+     "yt": "e6_t841OCGc"
+    },
+    {
+     "n": 38,
+     "yt": "VWxmS5QVYjE"
+    },
+    {
+     "n": 39,
+     "yt": "vErCh4EdVFE"
+    },
+    {
+     "n": 40,
+     "yt": "qw-UgVSJac8"
+    },
+    {
+     "n": 41,
+     "yt": "iF1W54lOq6I"
+    },
+    {
+     "n": 42,
+     "yt": "Bwelt1bHgWg"
+    },
+    {
+     "n": 43,
+     "yt": "lEIWhXW2XT0"
+    },
+    {
+     "n": 44,
+     "yt": "janj3jxUjeE"
+    },
+    {
+     "n": 45,
+     "yt": "KhG3ZhkjJTw"
+    },
+    {
+     "n": 46,
+     "yt": "f-7F96UUrwA"
+    }
+   ]
+  }
+ ],
+ "geoblockedVideoIds": [
+  "6jIgV0Jmtms",
+  "zh6jPcwTamw",
+  "MV_agiRI6EY",
+  "Dy0qAzfnWAc",
+  "M4PuoZptMkE",
+  "Q_FFbiH6SPI",
+  "-J7yu4iiNdY",
+  "PdW-LETaMrM",
+  "fEtBdwwM3LI",
+  "JzqvOhO70q4",
+  "0ZOg6lxAvp0",
+  "TIfJM6VdtmQ",
+  "RFALgSeznQo",
+  "GPKnPrMUSQA",
+  "21JrhwBsq-w",
+  "r37UB5IGH1Q",
+  "PbPnF4DgAwI",
+  "wai6CHlsJZw",
+  "F9tY0St6BMU",
+  "A1FLYPOAaJE",
+  "rMmBE0M3mrA",
+  "GjfOh6kMOJI",
+  "0401kdKy5AU",
+  "qRMnfMpLUFE",
+  "4TSuUwKSFXE",
+  "GnANW3wvAyc",
+  "fubyS6sz-xM",
+  "olFkmdFeX0Q",
+  "LWeCyMSNco4"
+ ],
+ "noteBlockedButNotInCatalog": "These 16 ids were reported geo-blocked but do not exist anywhere in the platform data; nothing was removed.",
+ "note2": "fubyS6sz-xM, olFkmdFeX0Q, LWeCyMSNco4 also not present in the catalog."
+}

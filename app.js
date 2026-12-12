@@ -2,14 +2,16 @@
 (function () {
   "use strict";
 
-  var VER = "60";
-  var CHANNELS = DATA.channels || [], FILMS = DATA.films || [], SERIES = DATA.series || [], PICKS = DATA.picks || [], MODERN = DATA.modern || [], ARABIC = DATA.arabic || [], SUBBED = DATA.subtitled || [], LIVECH = DATA.livech || [];
+  var VER = "164";
+  var ALLCH = DATA.channels || [];
+  function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
+  var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = notPend(DATA.films), SERIES = notPend(DATA.series), PICKS = notPend(DATA.picks), MODERN = notPend(DATA.modern), ARABIC = notPend(DATA.arabic), SUBBED = notPend(DATA.subtitled), LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
   var SECFIELD = { modern: "modern", classic: "films", series: "series" };
   function secField(k) { return SECFIELD[k] || k; }
   var SECSTATE = {};
-  function syncVars() { FILMS = DATA.films || FILMS; MODERN = DATA.modern || MODERN; SERIES = DATA.series || SERIES; }
+  function syncVars() { FILMS = notPend(DATA.films || FILMS); MODERN = notPend(DATA.modern || MODERN); SERIES = notPend(DATA.series || SERIES); }
   function needSection(key, cb) {
     if (DATA[secField(key)]) { syncVars(); if (cb) cb(); return true; }
     if (SECSTATE[key] === "done") { syncVars(); if (cb) cb(); return true; }
@@ -24,10 +26,20 @@
   function needForKind(kind) {
     if (kind === "modern") return ["modern"];
     if (kind === "series") return ["series"];
-    if (kind === "arabic" || kind === "sub" || kind === "pick") return [];
-    if (kind === "all") return ["modern", "classic", "series"];
-    return ["classic"];
+    if (kind === "pick") return [];
+    if (kind === "sub") return [];
+    return ["modern", "classic"];
   }
+  function dedupe(list) {
+    var seen = {}, out = [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it || seen[it.id]) continue;
+      seen[it.id] = 1; out.push(it);
+    }
+    return out;
+  }
+  function filmsOnly(list) { return list.filter(function (i) { return i.kind === "film"; }); }
   function ALLITEMS() {
     var raw = ARABIC.concat(MODERN, FILMS, SERIES, PICKS, SUBBED), out = [], seen = {};
     for (var i = 0; i < raw.length; i++) {
@@ -61,6 +73,31 @@
   /* ---------------- storage ---------------- */
   function read(k, d) { try { var v = localStorage.getItem("sahra." + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function write(k, v) { try { localStorage.setItem("sahra." + k, JSON.stringify(v)); } catch (e) {} }
+  var DEF = { quality: "auto", theme: "light", font: "normal", autoplayNext: true, sound: true, speed: 1, resume: true };
+  var S = (function () { var v = read("settings", {}); for (var k in DEF) if (v[k] === undefined) v[k] = DEF[k]; return v; })();
+  function setS(k, v) { S[k] = v; write("settings", S); }
+  var AC = null, lastBeep = 0;
+  function beep(freq, dur, vol) {
+    if (!S.sound) return;
+    try {
+      var now = Date.now();
+      if (now - lastBeep < 90) return;
+      lastBeep = now;
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = "sine";
+      o.frequency.value = freq || 660;
+      g.gain.value = vol === undefined ? 0.035 : vol;
+      o.connect(g); g.connect(AC.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + (dur || 0.07));
+      o.stop(AC.currentTime + (dur || 0.07));
+    } catch (e) {}
+  }
+  function applyLook() {
+    document.documentElement.setAttribute("data-theme", S.theme === "dark" ? "dark" : "light");
+    document.documentElement.setAttribute("data-fs", S.font || "normal");
+  }
   var saved = read("saved", []);
   var progress = read("progress", {});
   function isSaved(id) { return saved.indexOf(id) > -1; }
@@ -82,6 +119,34 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function chById(id) { for (var i = 0; i < CHANNELS.length; i++) if (CHANNELS[i].id === id) return CHANNELS[i]; return null; }
   function itemById(id) { var A = ALLITEMS(); for (var i = 0; i < A.length; i++) if (A[i].id === id) return A[i]; return null; }
+  var ARD = "٠١٢٣٤٥٦٧٨٩";
+  function arD(x) { return String(x).replace(/[0-9]/g, function (d) { return ARD[+d]; }); }
+  function plural(n, one, two, few, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return arD(n) + " " + few;
+    return arD(n) + " " + many;
+  }
+  function seasonsTxt(n) { return plural(n, "موسم واحد", "موسمان", "مواسم", "موسم"); }
+  function epsTxt(n) { return plural(n, "حلقة واحدة", "حلقتان", "حلقات", "حلقة"); }
+  function toArDigits(root) {
+    if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (nd) {
+        var p = nd.parentNode;
+        if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return NodeFilter.FILTER_REJECT;
+        var el = p;
+        while (el && el.nodeType === 1) {
+          if (el.getAttribute && (el.getAttribute("lang") === "en" || el.getAttribute("dir") === "ltr")) return NodeFilter.FILTER_REJECT;
+          el = el.parentNode;
+        }
+        return /[0-9]/.test(nd.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    nodes.forEach(function (nd) { nd.nodeValue = arD(nd.nodeValue); });
+  }
   function fmtDur(sec) {
     if (!sec) return "";
     var m = Math.round(sec / 60), h = Math.floor(m / 60); m = m % 60;
@@ -97,7 +162,12 @@
   }
   function hideToast() { toastEl.classList.remove("show"); }
   function logo(ch, cls) {
-    return '<div class="ch-logo ' + (cls || "") + '" style="background:' + ch.c1 + '"><span>' + esc(ch.abbr) + "</span></div>";
+    if (ch.logo) {
+      return '<div class="ch-logo ' + (cls || "") + '" style="background:' + ch.c1 + '">' +
+        '<img src="' + esc(ch.logo) + '" alt="' + esc(ch.name) + '" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'noimg\');this.remove()">' +
+        '</div>';
+    }
+    return '<div class="ch-logo ch-logo-ph ' + (cls || "") + '">' + ico("tv") + "</div>";
   }
 
   /* ---------------- EPG (دليل تقديري) ---------------- */
@@ -123,15 +193,19 @@
 
   /* ---------------- components ---------------- */
   function chCard(ch) {
-    return '<a class="ch-card" href="#/channel/' + ch.id + '">' + logo(ch) +
+    var off = !!ch.offline;
+    return '<a class="ch-card' + (off ? " is-off" : "") + '" href="#/channel/' + ch.id + '">' + logo(ch) +
       '<div class="ch-name">' + esc(ch.name) + "</div>" +
-      '<div class="ch-meta"><i class="live-dot"></i>مباشر · ' + esc(ch.catName) + "</div></a>";
+      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>مش بتبثّ' : '<i class="live-dot"></i>مباشر') +
+      (ch.catName ? " · " + esc(ch.catName) : "") + "</div></a>";
   }
   function chTile(ch) {
-    return '<a class="ch-tile" href="#/channel/' + ch.id + '">' + logo(ch) +
-      '<div class="ch-tile-body"><div class="ch-num">' + ch.num + "</div>" +
+    var off = !!ch.offline;
+    return '<a class="ch-tile' + (off ? " is-off" : "") + '" href="#/channel/' + ch.id + '">' + logo(ch) +
+      '<div class="ch-tile-body">' + (ch.num ? '<div class="ch-num">' + ch.num + "</div>" : "") +
       '<div class="ch-name">' + esc(ch.name) + "</div>" +
-      '<div class="ch-meta"><i class="live-dot"></i>مباشر · ' + esc(ch.catName) + "</div></div></a>";
+      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>مش بتبثّ' : '<i class="live-dot"></i>مباشر') +
+      (ch.catName ? " · " + esc(ch.catName) : "") + "</div></div></a>";
   }
   function smallPoster(u) {
     if (!u) return u;
@@ -139,16 +213,16 @@
   }
   function posterCard(it) {
     var p = getProgress(it.id);
-    var sub = it.seasons ? (it.seasons.length + " مواسم · " + it.epcount + " حلقة")
+    var sub = it.seasons ? (seasonsTxt(it.seasons.length) + " · " + epsTxt(it.epcount || 0))
       : it.kind === "series" ? (it.ep || "مسلسل")
       : it.kind === "pick" ? (it.picknote || "حلقة مختارة")
-      : ((it.noYear ? "" : it.year) + (it.dur && !it.noYear ? " · " + fmtDur(it.dur) : ""));
+      : ((it.noYear ? "" : it.year) + (it.dur ? (it.noYear ? "" : " · ") + fmtDur(it.dur) : ""));
     var sec = it.sec ? "?s=" + it.sec : "";
     return '<a class="p-card" href="#/watch/' + it.id + sec + '">' +
       '<div class="poster" data-bg="url(\'' + smallPoster(it.poster) + '\')"></div>' +
-      '<span class="p-badge">' + (it.subtitled ? "مترجم" : it.seasons ? "مسلسل كامل" : it.kind === "pick" ? "حلقة" : it.kind === "series" ? "مسلسل" : esc(it.genre)) + "</span>" +
-      '<div class="p-body"><div class="p-title">' + esc(it.ar) + '</div>' +
-      (it.en && it.en !== it.ar ? '<div class="p-en">' + esc(it.en) + '</div>' : "") +
+      (it.seasons ? "" : '<span class="p-badge">' + (it.subtitled ? "مترجم" : it.kind === "pick" ? "حلقة" : esc(it.genre)) + "</span>") +
+      '<div class="p-body"><div class="' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "p-title" : "p-title p-title-en") + '"' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "" : ' dir="ltr" lang="en"') + '>' + esc(it.ar) + '</div>' +
+      (it.en && it.en !== it.ar ? '<div class="p-en" lang="en" dir="ltr">' + esc(it.en) + '</div>' : "") +
       '<div class="p-sub">' + esc(sub) + "</div></div>" +
       (p ? '<div class="p-prog"><i style="width:' + Math.min(100, Math.round(p.t / p.d * 100)) + '%"></i></div>' : "") +
       "</a>";
@@ -170,57 +244,78 @@
   }
 
   /* ---------------- views ---------------- */
+  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "series-foreign", "docs", "news", "kids", "sport"];
+  function homeSecs() {
+    var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
+    var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
+    var out = [["قنوات تلفزيونية", chTxt(CHANNELS.length), "#/channels", "#04386F", "tv"]];
+    HOME_SECS.forEach(function (k) {
+      var meta = SECTIONS.filter(function (x) { return x[0] === k; })[0];
+      if (!meta) return;
+      var d = sectionData(k);
+      if (!d) return;
+      var parts = [];
+      var itN = (d.items && d.items.length) || (SECCOUNT[k] ? (COUNTS[SECCOUNT[k]] || 0) : 0);
+      if (itN) parts.push(itTxt(itN));
+      if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
+      if (!parts.length) parts.push("قريبًا");
+      out.push([meta[1], parts.join(" · "), "#/section/" + k, meta[3], meta[5]]);
+    });
+    return out;
+  }
   function viewHome() {
-    var feat = (DATA.preview && DATA.preview.feat) || ALLITEMS()[0];
-    var watching = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
-      .filter(function (x) { return x.it && getProgress(x.it.id); })
-      .sort(function (a, b) { return b.p.at - a.p.at; }).slice(0, 8);
-    var savedItems = saved.map(itemById).filter(Boolean).slice(0, 8);
-    var PREV = DATA.preview || {}; var docs = PREV.docs || [];
-
-    // 1) آخر قناة — فوق الطية
-    var lastNum = read("lastch", 0), lastCh = null, lastRow = null;
-    if (GUIDE && lastNum) { var lrow = recvList()[lastNum - 1]; if (lrow && lrow.cid) { lastRow = lrow; lastCh = chById(lrow.cid); } }
-    if (!lastCh) lastCh = CHANNELS.filter(function (c) { return c.id === "aljazeera" || c.id === "alarabiya"; })[0] || CHANNELS[0];
+    var PREV = DATA.preview || {};
     var h = "";
-    if (lastCh) {
-      h += '<section class="now-card fade-in"><a class="nc-link" href="#/channel/' + lastCh.id + '">' +
-        '<div class="nc-top"><span class="nc-live"><i class="live-dot"></i> مباشر الآن</span>' +
-        (lastRow ? '<span class="nc-num">قناة ' + lastRow.num + '</span>' : '') +
-        '</div>' +
-        '<div class="nc-name">' + esc(lastCh.name) + '</div>' +
-        '<div class="nc-meta">' + esc(lastCh.catName) + ' · ' + (lastRow ? 'آخر قناة اتفرجت عليها' : 'ابدأ من هنا') + '</div>' +
-        '<div class="nc-play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg> شغّل</div>' +
-        '</a></section>';
+    var pids = Object.keys(progress);
+    if (pids.length && pids.some(function (id) { return !itemById(id); })) {
+      var need = [];
+      if (!DATA.modern) need.push("modern");
+      if (!DATA.films) need.push("classic");
+      if (need.length && !need.some(function (k) { return SECSTATE[k] === "loading"; })) {
+        need.forEach(function (k) { needSection(k, function () { if (!parseHash().seg.length) render(); }); });
+      }
     }
-    // 2) مباشر الآن
-    h += row("مباشر الآن", CHANNELS.slice(0, 12).map(chCard).join(""), "#/channels");
-    // 3) هيرو صغير
-    h += '<section class="hero hero-sm fade-in">' +
-      '<span class="hero-kicker"><i class="live-dot"></i> ' + CHANNELS.length + ' قناة رسمية شغالة دلوقتي</span>' +
-      "<h1>اتفرج على اللي يستاهل</h1>" +
-      '<div class="hero-cta"><a class="btn btn-primary" href="#/channels"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>ابدأ المشاهدة</a>' +
-      '<a class="btn btn-ghost" href="#/watch/' + feat.id + '">فيلم الليلة: ' + esc(feat.ar) + "</a></div></section>";
-
-    h += '<section class="section"><div class="section-head"><h2>الأقسام</h2><a href="#/sections">الكل</a></div>' +
-      '<div class="row stagger">' + SECTIONS.map(function (x) {
-        return '<a class="sec-chip" href="#/section/' + x[0] + '" style="background:' + x[3] + '">' + ico(x[5]) + x[1] + "</a>";
-      }).join("") + "</div></section>";
-    if (watching.length) h += row("كمّل من حيث وقفت", watching.map(function (x) { return posterCard(x.it); }).join(""), "#/saved");
+    /* 1) أيقونات الأقسام — أول حاجة يشوفها */
+    h += '<section class="sec-home"><div class="section-head"><h2>الأقسام</h2></div>' +
+      '<div class="sec-grid stagger">' + homeSecs().map(function (x) {
+        return '<a class="sec-big" href="' + x[2] + '" style="--sc:' + x[3] + '">' +
+          '<span class="sb-ico">' + ico(x[4]) + '</span>' +
+          '<span class="sb-name">' + esc(x[0]) + '</span>' +
+          '<span class="sb-n">' + esc(x[1]) + '</span></a>';
+      }).join("") + "</div>" +
+      '<div class="live-count">شغال دلوقتي: ' + arD((COUNTS.verifiedItems || 0) + (COUNTS.verifiedChannels || CHANNELS.length)) +
+        ' · لسه بيتفحص: ' + arD(Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)))) + "</div></section>";
+    /* 2) كمّل من حيث وقفت */
+    var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
+      .filter(function (x) { return x.it && getProgress(x.it.id); }).slice(0, 10);
+    if (watching0.length) {
+      h += '<div class="resume-head"><h2>كمّل من حيث وقفت</h2><a href="#/saved">الكل</a></div>';
+      h += '<div class="row resume-row stagger">' + watching0.map(function (x) {
+        var it = x.it, pct = Math.min(100, Math.round(x.p.t / (x.p.d || 1) * 100));
+        return '<a class="r-card" href="#/watch/' + it.id + (it.sec ? "?s=" + it.sec : "") + '">' +
+          '<span class="r-thumb" data-bg="url(\'' + smallPoster(it.poster) + '\')"></span>' +
+          '<span class="r-bar"><i style="width:' + pct + '%"></i></span>' +
+          '<span class="r-t">' + esc(it.ar) + '</span>' +
+          '<span class="r-s">باقي ' + fmtDur(Math.max(0, (x.p.d || 0) - x.p.t)) + '</span></a>';
+      }).join("") + "</div>";
+    }
+    /* 3) قنوات مصرية */
+    var egs = CHANNELS.filter(function (c) { return c.eg; });
+    if (egs.length) h += row("قنوات مصرية", egs.map(chCard).join(""), "#/channels?c=eg");
+    /* 4) محتوى */
+    var savedItems = saved.map(itemById).filter(Boolean).slice(0, 8);
     if (savedItems.length) h += row("شوف بعدين", savedItems.map(posterCard).join(""), "#/saved");
-    if (ARABIC.length) h += row("أفلام عربية", ARABIC.slice(0, 12).map(posterCard).join(""), "#/films?k=arabic");
+    if (ARABIC.length) h += row("أفلام مصرية", ARABIC.slice(0, 12).map(posterCard).join(""), "#/films?k=arabic");
     if ((PREV.modern || []).length) h += row("أفلام حديثة", PREV.modern.map(posterCard).join(""), "#/films?k=modern");
     if ((PREV.classic || []).length) h += row("أفلام كلاسيكية", PREV.classic.map(posterCard).join(""), "#/films");
-    if ((PREV.series || []).length) h += row("مسلسلات كاملة", PREV.series.map(posterCard).join(""), "#/films?k=series");
-    if (PICKS.length) h += row("حلقات مختارة", PICKS.map(posterCard).join(""), "#/films?k=pick");
-    if (docs.length) h += row("وثائقي", docs.map(posterCard).join(""), "#/films?k=doc");
-    h += '<div class="wrap" style="margin-top:22px"><a class="guide-card" href="#/live"><span class="gc-ico">' + ico("tv") + '</span><span class="gc-txt"><b>بث مستمر</b><span>قنوات أفلام بتلف لوحدها من مصادر رسمية</span></span><span class="gc-arrow">‹</span></a></div>';
+    if ((PREV.series || []).length) h += row("مسلسلات كاملة", PREV.series.map(posterCard).join(""), "#/section/series-ar");
+    h += '<div class="wrap" style="margin-top:22px"><a class="guide-card" href="#/live"><span class="gc-ico">' + ico("tv") + '</span><span class="gc-txt"><b>بث مستمر</b><span>قنوات أفلام شغالة ٢٤ ساعة من مصادر رسمية</span></span><span class="gc-arrow">‹</span></a></div>';
     h += '<div class="wrap" style="margin-top:10px"><a class="guide-card" href="#/archive"><span class="gc-ico">' + ico("filmsEmpty") + '</span><span class="gc-txt"><b>الأرشيف</b><span>وثائقيات وأفلام من أرشيفات مجانية قانونية</span></span><span class="gc-arrow">‹</span></a></div>';
-    h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بث رسمي من القنوات نفسها على يوتيوب، والأفلام من أرشيف الإنترنت وأفلام عربية من قنوات رسمية. مفيش محتوى مقرصن هنا.</div></div>';
+    h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بثّها رسمي من القنوات نفسها على يوتيوب، والأفلام من أرشيف الإنترنت وأفلام عربية من قنوات رسمية. مفيش محتوى مقرصن هنا.</div></div>';
     return h;
   }
 
-  var CATS = [["all", "الكل"], ["news", "أخبار"], ["general", "عام"], ["doc", "وثائقي"], ["religion", "ديني"], ["sport", "رياضة"], ["kids", "أطفال"]];
+  var CATS = [["all", "الكل"], ["eg", "مصري"], ["news", "أخبار"], ["general", "عام"], ["drama", "دراما"], ["series", "مسلسلات"], ["doc", "وثائقي"], ["religion", "ديني"], ["sport", "رياضة"], ["kids", "أطفال"], ["music", "أغاني"], ["local", "محلية"]];
   function chNo(c) { return (typeof NUMS !== "undefined" && NUMS[c.id]) || c.num; }
   function chRow(c) {
     return '<a class="ch-row" href="#/channel/' + c.id + '">' +
@@ -254,23 +349,41 @@
   function viewChannels(cat) {
     if (!GUIDE) loadGuide(function () { render(); });
     cat = cat || "all";
-    var list = CHANNELS.filter(function (c) { return cat === "all" || c.cat === cat; });
-    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + list.length + ' قناة شغالة</span></div></div>';
+    var list = CHANNELS.filter(function (c) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); });
+    var listAll = ALLCH.filter(function (c) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); });
+    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, 'قناة', 'قناتان', 'قنوات', 'قناة') + ' بتبثّ دلوقتي من ' + arD(listAll.length) + (listAll.length > list.length ? " · الباقي بيظهر أول ما يبدأ بثّه" : "");
     h += '<div class="chips" style="margin-top:12px">' + CATS.map(function (c) {
       return '<a class="chip ' + (c[0] === cat ? "on" : "") + '" href="#/channels' + (c[0] === "all" ? "" : "?c=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + "</div>";
     h += '<div class="ch-list" id="chList"></div>';
     return h;
   }
+  var LASTCH = "";
   function viewChannel(id) {
     var ch = chById(id);
     if (!ch) return notFound();
-    var src = ch.vid ? "https://www.youtube-nocookie.com/embed/" + ch.vid + "?autoplay=1&rel=0&modestbranding=1&playsinline=1&vq=hd1080&enablejsapi=1"
-      : "https://www.youtube-nocookie.com/embed/live_stream?channel=" + ch.yid + "&autoplay=1&rel=0&modestbranding=1&playsinline=1&vq=hd1080&enablejsapi=1";
+    LASTCH = id;
+    var src = ch.vid ? ytUrl(ch.vid, "autoplay=1&enablejsapi=1")
+      : ("https://www.youtube.com/embed/live_stream?channel=" + ch.yid + "&autoplay=1&rel=0&playsinline=1&origin=" + encodeURIComponent(location.origin));
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
+    var force = (parseHash().q || {}).force === "1";
+    if (ch.offline && !force) {
+      var ytl = ch.vid ? "https://www.youtube.com/watch?v=" + ch.vid : "https://www.youtube.com/channel/" + ch.yid + "/live";
+      return '<div class="pl-off">' +
+        '<span class="pl-off-ico">' + ico("tv") + '</span>' +
+        '<h2>القناة مش بتبثّ دلوقتي</h2>' +
+        '<p>' + esc(ch.name) + (ch.catName ? " · " + esc(ch.catName) : "") + '</p>' +
+        '<div class="pl-off-btns">' +
+        '<a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a>' +
+        '<a class="btn btn-ghost" href="' + ytl + '" target="_blank" rel="noopener">افتح البث على يوتيوب</a>' +
+        '<a class="btn btn-soft" href="#/channel/' + ch.id + '?force=1">شغّل على أي حال</a>' +
+        '</div></div>';
+    }
     var h = '<div class="pl-stage" id="plStage">' +
       (poster ? '<div class="pl-poster" style="background-image:url(\'' + poster + '\')"></div>' : '') +
       '<iframe class="pl-video" src="' + src + '" title="' + esc(ch.name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '<a class="pl-arrow prev" href="#/channel/' + (prevChannelId(ch.id) || ch.id) + '" aria-label="القناة السابقة"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></a>' +
+      '<a class="pl-arrow next" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '" aria-label="القناة التالية"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a>' +
       '<div class="pl-overlay" id="plOverlay" hidden>' +
         '<button class="pl-ic" id="plBack" aria-label="رجوع">' + ico("back") + '</button>' +
         '<span class="pl-ov-name" dir="auto">' + esc(ch.name) + '</span>' +
@@ -280,7 +393,7 @@
       '<div class="pl-nav-fs" id="plFsNav"><a class="btn btn-soft" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">القناة التالية ›</a></div>' +
       '</div>';
     h += '<div class="pl-info">' +
-      '<div class="pl-now"><span class="pl-now-t">الدليل غير متاح</span><span class="pl-now-s">بث مباشر · ' + esc(ch.catName) + '</span></div>' +
+      '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "مش بتبثّ دلوقتي" : "بث مباشر") + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
       '<div class="pl-btns">' +
         '<a class="pl-btn" href="#/channels">القنوات</a>' +
         '<a class="pl-btn" href="#/guide">الدليل</a>' +
@@ -292,12 +405,12 @@
     if (others.length) h += '<div class="pl-more">' + others.map(function (c) {
       return '<a class="pm-item" href="#/channel/' + c.id + '"><span class="pm-num">' + c.num + '</span><span class="pm-name" dir="auto">' + esc(c.name) + '</span></a>';
     }).join("") + '</div>';
-    h += '<div class="pl-fallback"><a class="pl-fb" href="https://www.youtube.com/watch?v=' + (ch.vid || "") + '" target="_blank" rel="noopener">لو مش شغال؟ افتح البث على يوتيوب</a></div>';
+    h += '<div class="pl-fallback"><a class="pl-fb" href="' + (ch.vid ? "https://www.youtube.com/watch?v=" + ch.vid : "https://www.youtube.com/channel/" + ch.yid) + '" target="_blank" rel="noopener">لو مش شغال؟ افتح البث على يوتيوب</a></div>';
     var lastn = read("lastch", 0), lastRow = lastn && GUIDE ? recvList()[lastn - 1] : null;
     if (lastRow && lastRow.cid && lastRow.cid !== ch.id) {
       h += '<a class="pl-last" href="#/channel/' + lastRow.cid + '"><span class="pll-num">' + lastRow.num + '</span><span class="pll-txt"><b>' + esc(lastRow.n) + '</b><span>آخر قناة اتفرجت عليها</span></span><span class="pll-play">▶</span></a>';
     }
-    h += '<div class="pl-nav"><a class="btn btn-solid" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">القناة التالية ›</a></div>';
+
     h += '</div>';
     return h;
   }
@@ -336,8 +449,15 @@
     for (var i = 0; i < rows.length; i++) if (rows[i].cid === id) return rows[(i + 1) % rows.length].cid;
     return rows.length ? rows[0].cid : "";
   }
+  function prevChannelId(id) {
+    if (!GUIDE) return "";
+    var rows = recvList().filter(function (r) { return r.cid; });
+    for (var i = 0; i < rows.length; i++) if (rows[i].cid === id) return rows[(i - 1 + rows.length) % rows.length].cid;
+    return rows.length ? rows[rows.length - 1].cid : "";
+  }
   function viewFilms(kind, region, sortBy, dec) {
     kind = kind || "all"; region = region || "all"; sortBy = sortBy || "new"; dec = dec || "all";
+    if (kind === "series" || kind === "pick") { location.replace("#/section/" + (kind === "series" ? "series-ar" : "picks")); return '<div class="note">لحظة…</div>'; }
     var needs = needForKind(kind), missing = needs.filter(function (k) { return !DATA[secField(k)]; });
     if (missing.length) {
       var pending = false;
@@ -345,22 +465,24 @@
       return '<div class="page-head"><h1>المكتبة</h1></div><div class="note" style="margin:16px">بيحمّل القسم…</div>';
     }
     var list = ALLITEMS().filter(function (it) {
+      if (it.kind !== "film") return false;
       if (kind === "all") return true;
       if (kind === "modern" && dec !== "all" && String(it.year).slice(0, 3) + "0s" !== dec) return false;
-      if (kind === "series") return it.kind === "series";
-      if (kind === "pick") return it.kind === "pick";
       if (kind === "modern") return !!it.modern && (region === "all" || it.region === region);
       if (kind === "sub") return !!it.subtitled;
-      if (kind === "arabic") return !!it.arabic && (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
-      if (kind === "classic") return !it.modern && it.kind === "film";
-      if (kind === "film") return it.kind === "film" && !it.modern;
+      if (kind === "foreign") return it.lang !== "ar";
+      if (kind === "arabic") return it.lang === "ar" && (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
+      if (kind === "classic") return !it.modern;
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
     });
-    var chips = [["all", "الكل"], ["arabic", "أفلام عربية"], ["modern", "أفلام حديثة"], ["classic", "أفلام كلاسيكية"], ["sub", "مترجم"], ["series", "مسلسلات"], ["pick", "حلقات مختارة"], ["doc", "وثائقي"]];
+    var chips = [["all", "كل الأفلام"], ["arabic", "أفلام عربية"], ["foreign", "أفلام أجنبية"], ["modern", "أفلام حديثة"], ["classic", "أفلام كلاسيكية"], ["sub", "مترجم"], ["doc", "وثائقي"]];
+    var extraChips = [["#/section/series", "مسلسلات"], ["#/section/picks", "حلقات مختارة"]];
     var h = '<div class="page-head"><h1>المكتبة</h1><div class="sub"><span>' + (COUNTS.arabic || ARABIC.length) + ' فيلم عربي · ' + (COUNTS.modern || MODERN.length) + ' فيلم حديث · ' + (COUNTS.classic || FILMS.length) + ' فيلم كلاسيكي · ' + (COUNTS.series || SERIES.length) + ' مسلسل · ' + (COUNTS.episodes || 0) + ' حلقة · من أرشيف الإنترنت وقنوات رسمية</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:14px">' + chips.map(function (c) {
       return '<a class="chip ' + (c[0] === kind ? "on" : "") + '" href="#/films' + (c[0] === "all" ? "" : "?k=" + c[0]) + '">' + c[1] + "</a>";
+    }).join("") + extraChips.map(function (c) {
+      return '<a class="chip" href="' + c[0] + '">' + c[1] + " ←</a>";
     }).join("") + "</div>";
     if (kind === "modern") {
       var arN = MODERN.filter(function (x) { return x.region === "ar"; }).length;
@@ -392,6 +514,12 @@
     var it = itemById(id);
     if (!it) {
       var q0 = parseHash().q || {}, wantSec = q0.s || "";
+      if (/^\d+$/.test(wantSec)) wantSec = ""; // ?s=1 is a season on watch links, not a section
+      // legacy/refreshed links to a series without ?s=series: load the series file on demand
+      if (!wantSec && /^ser-/.test(id) && !DATA.series && SECSTATE.series !== "loading" && SECSTATE.series !== "done") {
+        needSection("series", function () { render(); });
+        return '<div class="note" style="margin:16px">بيحمّل…</div>';
+      }
       if (wantSec && !DATA[secField(wantSec)] && SECSTATE[wantSec] !== "loading" && SECSTATE[wantSec] !== "done") {
         needSection(wantSec, function () { render(); });
         return '<div class="note" style="margin:16px">بيحمّل…</div>';
@@ -406,22 +534,34 @@
       var wantS = parseInt(q.s || "1", 10) || 1, wantE = parseInt(q.e || "0", 10) || 0;
       var season = seasons.filter(function (x) { return x.s === wantS; })[0] || seasons[0];
       curS = season.s;
-      var epObj = season.eps.filter(function (e) { return e.n === wantE; })[0] || season.eps[0];
+      var epObj = season.eps.filter(function (e) { return (e.k != null ? e.k : e.n) === wantE; })[0] || season.eps[0];
       curE = epObj.n; playUrl = epObj.url;
       var eT = (epObj.t || "").trim();
-      epTitle = "الموسم " + curS + " · الحلقة " + curE + (eT && eT !== "الحلقة " + curE ? " — " + eT : "");
+      epTitle = "الموسم " + curS + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
       if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); yt = true; }
     }
     var tapPoster = it.poster || ("https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg");
+    var nextEp = null;
+    if (seasons) {
+      var sea = seasons.filter(function (x) { return x.s === curS; })[0] || seasons[0];
+      var pos = -1;
+      for (var ei = 0; ei < sea.eps.length; ei++) if ((sea.eps[ei].k != null ? sea.eps[ei].k : sea.eps[ei].n) === wantE) pos = ei;
+      if (pos > -1 && pos + 1 < sea.eps.length) nextEp = { s: curS, e: (sea.eps[pos + 1].k != null ? sea.eps[pos + 1].k : sea.eps[pos + 1].n) };
+      else if (pos > -1) {
+        var nxtSea = seasons.filter(function (x) { return x.s === curS + 1; })[0];
+        if (nxtSea && nxtSea.eps.length) nextEp = { s: nxtSea.s, e: nxtSea.eps[0].n };
+      }
+    }
     var h = yt
-      ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
+      ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + it.id + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
       : '<div class="player-wrap fade-in"><video id="player" controls playsinline preload="metadata" poster="' + it.poster + '">' +
         '<source src="' + playUrl + '" type="video/mp4"></video></div>';
     h += '<div class="page-head"><h1>' + esc(it.ar) + "</h1>" +
       (it.en && it.en !== it.ar ? '<div class="en-line" dir="ltr">' + esc(it.en) + "</div>" : "") +
-      '<div class="sub"><span class="pill">' + (it.kind === "series" ? "مسلسل" : "فيلم") + "</span>" +
+      '<div class="sub"><span class="pill">' + (it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : "فيلم") + "</span>" +
       "<span>" + esc(it.year) + "</span><span>·</span><span>" + esc(it.genre) + "</span>" +
       (it.dur ? "<span>·</span><span>" + fmtDur(it.dur) + "</span>" : "") + "</div></div>";
+    if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3><p>جرّب تفتحه على يوتيوب أو ارجع للقائمة.</p><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
     h += (yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
       '<div class="actions"><button class="btn btn-solid" id="saveBtn" data-id="' + it.id + '">' + (isSaved(it.id) ? "محفوظ ✓" : "+ شوف بعدين") + "</button>" +
       (yt ? "" : '<button class="btn btn-soft" id="restartBtn">من الأول</button>') +
@@ -433,7 +573,7 @@
         return '<a class="chip ' + (x.s === curS ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + x.s + '">الموسم ' + x.s + " (" + x.eps.length + ")</a>";
       }).join("") + "</div>";
       h += '<div class="ep-grid">' + season2.eps.map(function (e) {
-        return '<a class="ep-item ' + (e.n === curE ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + curS + "&e=" + e.n + '">' +
+        return '<a class="ep-item ' + ((e.k != null ? e.k : e.n) === wantE ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + curS + "&e=" + (e.k != null ? e.k : e.n) + '">' +
           '<span class="ep-n">' + e.n + "</span><span class=\"ep-t\">" + esc(e.t || ("الحلقة " + e.n)) + "</span></a>";
       }).join("") + "</div>";
     }
@@ -603,7 +743,7 @@
   /* ---------------- nilesat frequency guide ---------------- */
   var GUIDE = window.GUIDE || null, guideLoading = false;
   var GBQ = [
-    ["news", "الأخبار", "news"], ["ent", "الترفيه", "ent"], ["movies", "الأفلام", "films"],
+    ["news", "الأخبار", "news"], ["ent", "الترفيه", "ent"], ["music", "الأغاني", "music"],
     ["series", "المسلسلات", "series"], ["religion", "الديني", "religion"], ["sport", "الرياضة", "sport"],
     ["kids", "الأطفال", "kids"], ["docs", "الوثائقي", "docs"], ["general", "المنوعات", "general"],
     ["local", "المحلية والإقليمية", "local"]
@@ -677,9 +817,10 @@
   /* ---------------- sections ---------------- */
   var SECTIONS = [
     ["news", "قنوات إخبارية", "بث مباشر رسمي", "#04386F", "", "news"],
-    ["arabic-films", "أفلام عربية", "كلاسيكيات عربية", "#01B1C3", "", "films"],
-    ["foreign-films", "أفلام أجنبية", "كلاسيكيات عالمية", "#0A4C8F", "", "films"],
-    ["series", "مسلسلات", "مسلسلات قديمة", "#018A9A", "", "series"],
+    ["arabic-films", "أفلام مصرية", "أفلام مصرية كاملة", "#01B1C3", "", "films"],
+    ["foreign-films", "أفلام أجنبية", "أفلام عالمية ومترجمة", "#0A4C8F", "", "films"],
+    ["series-ar", "مسلسلات عربية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
+    ["series-foreign", "مسلسلات أجنبية", "كوري وتركي وغيرهم", "#5B3A8C", "", "series"],
     ["docs", "وثائقي", "أفلام وقنوات وثائقية", "#1B5E8C", "", "docs"],
     ["kids", "أطفال", "قنوات أطفال رسمية", "#FBBF31", "", "kids"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
@@ -692,24 +833,81 @@
     ["sport", "باقة الرياضة", "قنوات رياضية", "sport", "#022A55", ""],
     ["kids", "باقة الأطفال", "قنوات أطفال", "kids", "#FBBF31", ""],
     ["docs", "باقة الوثائقي", "قنوات وثائقية", "docs", "#1B5E8C", ""],
-    ["movies", "باقة الأفلام", "أفلام المكتبة", "films", "#0E7C8C", ""]
+    ["series", "باقة المسلسلات", "قنوات مسلسلات", "series", "#0E7C8C", ""],
+    ["drama", "باقة الدراما", "قنوات دراما", "series", "#7A3E9D", ""],
+    ["general", "باقة المنوعات", "قنوات منوعات", "general", "#1B5E8C", ""],
+    ["local", "باقة المحلية", "قنوات محلية وإقليمية", "general", "#0B6E5F", ""],
+    ["music", "باقة الأغاني", "قنوات أغاني", "music", "#B03A2E", ""]
   ];
   function channelsOf(cat) { return CHANNELS.filter(function (c) { return c.cat === cat; }); }
+  function arabicFilms() {
+    return dedupe(filmsOnly(ARABIC).concat(
+      MODERN.filter(function (i) { return i.kind === "film" && i.region === "ar"; }),
+      FILMS.filter(function (i) { return i.kind === "film" && i.lang === "ar"; })
+    ));
+  }
+  function foreignFilms() {
+    return dedupe(filmsOnly(SUBBED).concat(
+      MODERN.filter(function (i) { return i.kind === "film" && i.region !== "ar"; }),
+      FILMS.filter(function (i) { return i.kind === "film" && i.lang !== "ar"; })
+    ));
+  }
+  var COUNTRY = { "مصري": ["eg", "مصري"], "لبناني": ["lb", "لبناني"], "سوري": ["sy", "سوري"], "خليجي": ["kh", "خليجي"], "مغربي": ["ma", "مغربي"], "أردني": ["jo", "أردني"], "عراقي": ["iq", "عراقي"], "فلسطيني": ["ps", "فلسطيني"], "يمني": ["ye", "يمني"], "سعودي": ["sa", "سعودي"], "كويتي": ["kw", "كويتي"], "إماراتي": ["ae", "إماراتي"], "قطري": ["qa", "قطري"], "بحريني": ["bh", "بحريني"], "عماني": ["om", "عماني"], "كوري": ["kr", "كوري"], "تركي": ["tr", "تركي"], "هندي": ["in", "هندي"], "مكسيكي": ["mx", "مكسيكي"], "ياباني": ["jp", "ياباني"], "صيني": ["cn", "صيني"], "كولومبي": ["co", "كولومبي"], "أجنبي": ["intl", "أجنبي"] };
+  var ARAB_CODES = { eg: 1, lb: 1, sy: 1, kh: 1, ma: 1, jo: 1, iq: 1, ps: 1, ye: 1, sa: 1, kw: 1, ae: 1, qa: 1, bh: 1, om: 1 };
+  function seriesCountry(it) {
+    var r = (it.country || it.region || "").trim();
+    if (COUNTRY[r]) return COUNTRY[r];
+    if (it.lang === "ar") return ["eg", "عربي"];
+    return ["intl", "أجنبي"];
+  }
+  function seriesOrigin(it) { return ARAB_CODES[seriesCountry(it)[0]] ? "ar" : "foreign"; }
+  function seriesOf(origin) { return SERIES.filter(function (x) { return seriesOrigin(x) === origin; }); }
+  function seriesCountries(origin) {
+    var seen = {}, out = [];
+    seriesOf(origin).forEach(function (x) {
+      var c = seriesCountry(x);
+      if (seen[c[0]]) { seen[c[0]].n++; return; }
+      seen[c[0]] = { code: c[0], name: c[1], n: 1 };
+      out.push(seen[c[0]]);
+    });
+    return out.sort(function (a, b) { return b.n - a.n; });
+  }
+  function sectionNeeds(key) {
+    if (key === "arabic-films" || key === "foreign-films" || key === "docs") return ["modern", "classic"];
+    if (key === "series" || key === "series-ar" || key === "series-foreign" || key === "picks") return ["series"];
+    return [];
+  }
   function sectionData(key) {
     if (key === "news") return { title: "قنوات إخبارية", chs: channelsOf("news"), items: [] };
-    if (key === "arabic-films") return { title: "أفلام عربية", chs: [], items: ALLITEMS().filter(function (i) { return i.lang === "ar"; }) };
-    if (key === "foreign-films") return { title: "أفلام أجنبية", chs: [], items: FILMS.filter(function (i) { return i.lang !== "ar"; }) };
-    if (key === "series") return { title: "مسلسلات", chs: [], items: SERIES.concat(PICKS) };
-    if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: FILMS.filter(function (i) { return i.genre === "وثائقي"; }) };
+    if (key === "arabic-films") return { title: "أفلام مصرية", chs: [], items: arabicFilms() };
+    if (key === "foreign-films") return { title: "أفلام أجنبية", chs: [], items: foreignFilms() };
+    if (key === "series") return { title: "مسلسلات", chs: [], items: SERIES };
+    if (key === "series-ar") return { title: "مسلسلات عربية", chs: [], items: seriesOf("ar"), origin: "ar" };
+    if (key === "series-foreign") return { title: "مسلسلات أجنبية", chs: [], items: seriesOf("foreign"), origin: "foreign" };
+    if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
+    if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; }) };
     if (key === "kids") return { title: "أطفال", chs: channelsOf("kids"), items: [] };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
     if (key === "sport") return { title: "رياضة", chs: channelsOf("sport"), items: [] };
     return null;
   }
-  function sectionCount(key) { var d = sectionData(key); return d ? d.chs.length + d.items.length : 0; }
+  var SECCOUNT = { "arabic-films": "arabicFilms", "foreign-films": "foreignFilms", "series": "series", "series-ar": "seriesAr", "series-foreign": "seriesForeign", "picks": "picks", "docs": "docs" };
+  function sectionCount(key) {
+    var c = SECCOUNT[key];
+    if (c && COUNTS[c] !== undefined) {
+      var chs = (key === "docs" || key === "news") ? channelsOf(key === "news" ? "news" : "doc").length : 0;
+      return COUNTS[c] + chs;
+    }
+    var d = sectionData(key); return d ? d.chs.length + d.items.length : 0;
+  }
   function viewSections() {
     var h = '<div class="page-head"><h1>الأقسام</h1><div class="sub"><span>كل قسم لوحده</span></div></div>';
-    h += '<div class="grid c2 stagger" style="margin-top:14px">' + SECTIONS.map(function (x) {
+    var shown = SECTIONS.filter(function (x) {
+      if (x[0] === "series-foreign") return (COUNTS.seriesForeign || 0) > 0;
+      if (x[0] === "kids" || x[0] === "religion" || x[0] === "sport") return channelsOf(x[0]).length > 0;
+      return true;
+    });
+    h += '<div class="grid c2 stagger" style="margin-top:14px">' + shown.map(function (x) {
       return '<a class="sec-card' + (x[3] === "#FBBF31" ? " light" : "") + '" href="#/section/' + x[0] + '" style="background:' + x[3] + '">' +
         '<span class="sec-ico">' + ico(x[5]) + "</span>" +
         '<span class="sec-name">' + x[1] + "</span>" +
@@ -719,13 +917,31 @@
     return h;
   }
   function viewSection(key) {
+    var needs = sectionNeeds(key), missing = needs.filter(function (k) { return !DATA[secField(k)]; });
+    if (missing.length) {
+      missing.forEach(function (k) { needSection(k, function () { render(); }); });
+      return '<div class="page-head"><h1>' + esc((SECTIONS.filter(function (x) { return x[0] === key; })[0] || [0, "القسم"])[1]) + '</h1></div><div class="note" style="margin:16px">بيحمّل القسم…</div>';
+    }
     var d = sectionData(key);
     if (!d) return notFound();
-    var h = '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
+    var cq = (parseHash().q || {}).c || "all";
+    if (d.origin && cq !== "all") d.items = d.items.filter(function (x) { return seriesCountry(x)[0] === cq; });
+    var h = '';
+    if (d.origin) {
+      var cs = seriesCountries(d.origin);
+      if (cs.length > 1) {
+        h += '<div class="chips wrap-chips" style="margin-top:12px">' +
+          '<a class="chip ' + (cq === "all" ? "on" : "") + '" href="#/section/' + key + '">الكل (' + seriesOf(d.origin).length + ')</a>' +
+          cs.map(function (c) {
+            return '<a class="chip ' + (cq === c.code ? "on" : "") + '" href="#/section/' + key + '?c=' + c.code + '">' + esc(c.name) + " (" + c.n + ")</a>";
+          }).join("") + "</div>";
+      }
+    }
+    h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
       (d.items.length ? d.items.length + " عنوان" : "") + "</span></div></div>";
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
-    if (d.items.length) h += '<div class="grid c3 stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
+    if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "series-foreign" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length) {
       h += '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>القسم ده فاضي دلوقتي</h3>' +
         '<p>' + (key === "arabic-films"
@@ -736,10 +952,10 @@
     return h;
   }
   /* ---------------- receiver mode (نايل سات) ---------------- */
-  var BQORDER = ["news", "ent", "movies", "series", "religion", "sport", "kids", "docs", "general", "local"];
-  var BQLABEL = { news: "باقة الأخبار", ent: "باقة الترفيه", movies: "باقة الأفلام", series: "باقة المسلسلات", religion: "باقة الديني", sport: "باقة الرياضة", kids: "باقة الأطفال", docs: "باقة الوثائقي", general: "باقة المنوعات", local: "باقة المحلية والإقليمية" };
-  var BQICON = { news: "news", ent: "ent", movies: "films", series: "series", religion: "religion", sport: "sport", kids: "kids", docs: "docs", general: "general", local: "local" };
-  var BQCOLOR = { news: "#04386F", ent: "#0A4C8F", movies: "#01B1C3", series: "#018A9A", religion: "#0B6E5F", sport: "#022A55", kids: "#FBBF31", docs: "#1B5E8C", general: "#0A4C8F", local: "#056C86" };
+  var BQORDER = ["eg", "news", "ent", "general", "local", "series", "drama", "religion", "sport", "kids", "docs", "music"];
+  var BQLABEL = { eg: "باقة قنوات مصرية", news: "باقة الأخبار", ent: "باقة الترفيه", movies: "باقة الأفلام", series: "باقة المسلسلات", religion: "باقة الديني", sport: "باقة الرياضة", kids: "باقة الأطفال", docs: "باقة الوثائقي", doc: "باقة الوثائقي", general: "باقة المنوعات", local: "باقة المحلية والإقليمية", drama: "باقة الدراما", music: "باقة الأغاني" };
+  var BQICON = { eg: "tv", news: "news", ent: "ent", movies: "films", series: "series", religion: "religion", sport: "sport", kids: "kids", docs: "docs", doc: "docs", general: "general", local: "local", drama: "series", music: "music" };
+  var BQCOLOR = { eg: "#C8102E", news: "#04386F", ent: "#0A4C8F", movies: "#01B1C3", series: "#018A9A", religion: "#0B6E5F", sport: "#022A55", kids: "#FBBF31", docs: "#1B5E8C", doc: "#1B5E8C", general: "#0A4C8F", local: "#056C86", drama: "#5B3A8C", music: "#8A2F6B" };
   var RECV = null, NUMS = {};
   function recvList() {
     if (RECV) return RECV;
@@ -789,7 +1005,7 @@
     return idx[idx.length - 1] + 1;
   }
   function viewNilesat() {
-    var liveRows = GUIDE ? recvList().filter(function (r) { return r.cid; }) : [];
+    var liveRows = GUIDE ? recvList().filter(function (r) { return r.cid && chById(r.cid); }) : [];
     var h = '<div class="page-head"><h1>نايل سات</h1><div class="sub"><span>' +
       (GUIDE ? liveRows.length + " قناة بتشتغل دلوقتي" : "بيحمّل…") + "</span></div></div>";
     if (!GUIDE) { loadGuide(function () { render(); }); return h + '<div class="note" style="margin-top:18px">لحظة واحدة…</div>'; }
@@ -802,10 +1018,16 @@
     if (lr && lr.cid) h += '<a class="rcv-last" href="#/rcv/' + last + '"><span class="rl-num">' + last + '</span><span class="rl-txt"><b>' + esc(lr.n) + '</b><span>آخر قناة اتفرجت عليها</span></span><span class="rl-play">▶</span></a>';
     var liveBq = {};
     liveRows.forEach(function (r) { liveBq[r.bq] = (liveBq[r.bq] || 0) + 1; });
+    var chips = [["news", "أخبار"], ["sport", "رياضة"], ["series", "مسلسلات"], ["drama", "دراما"], ["religion", "ديني"], ["kids", "أطفال"], ["docs", "وثائقي"], ["general", "منوعات"], ["local", "محلية"], ["music", "أغاني"]];
+    var dramaN = rows.filter(function (r) { return /drama|دراما/i.test(r.n || ""); }).length;
+    h += '<div class="chips wrap-chips" style="margin-top:12px">' + chips.map(function (c) {
+      var n = c[0] === "drama" ? dramaN : (liveBq[c[0]] || 0);
+      return '<a class="chip" href="#/bouquet/' + c[0] + '">' + c[1] + (n ? " (" + n + ")" : "") + "</a>";
+    }).join("") + "</div>";
     var bqs = BQORDER.filter(function (k) { return liveBq[k]; });
     if (bqs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + bqs.map(function (k) {
       return '<a class="bq-card' + (k === "kids" ? " light" : "") + '" href="#/bouquet/' + k + '" style="background:' + BQCOLOR[k] + '">' +
-        '<span class="bq-ico">' + ico(BQICON[k]) + '</span><span class="bq-name">' + BQLABEL[k] + '</span><span class="bq-sub">' + liveBq[k] + " قناة شغالة</span></a>";
+        '<span class="bq-ico">' + ico(BQICON[k]) + '</span><span class="bq-name">' + BQLABEL[k] + '</span><span class="bq-sub">' + plural(liveBq[k], 'قناة شغالة', 'قناتان شغالتان', 'قنوات شغالة', 'قناة شغالة');
     }).join("") + "</div>";
     h += '<div class="r-list" style="margin-top:14px">' + liveRows.map(function (r) { return rcvRow(r, true); }).join("") + "</div>";
     h += '<div class="note" style="margin-top:16px">دوس على أي قناة وتشتغل على طول، أو اكتب رقمها فوق. <a href="#/guide" style="color:var(--accent);font-weight:700">دليل الترددات الكامل</a> لو بتدور على تردد قناة على الرسيفر.</div>';
@@ -822,7 +1044,11 @@
     if (ch) {
       var src = ch.vid ? ytUrl(ch.vid, "autoplay=1&enablejsapi=1")
         : "https://www.youtube.com/embed/live_stream?channel=" + ch.yid + "&autoplay=1&rel=0&playsinline=1&vq=hd1080&enablejsapi=1";
-      h += '<div class="rcv-player fade-in"><iframe src="' + src + '" title="' + esc(ch.name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+      h += '<div class="rcv-player fade-in" id="tvStage" data-vid="' + ch.vid + '" data-name="' + esc(ch.name) + '" data-cid="' + ch.id + '"><div id="tvHost" class="lc-host"></div><div class="pblock" id="pblock" hidden>' +
+        '<div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3>' +
+        '<p>ده بيحصل لما يوتيوب يشك إن الاتصال آلي. جرّب تفتحه على يوتيوب، أو شوف قناة تانية.</p>' +
+        '<div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + ch.vid + '" target="_blank" rel="noopener">افتح على يوتيوب</a>' +
+        '<a class="btn btn-soft" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">جرّب قناة تانية</a></div></div></div>';
     } else {
       var fl = r.noFreq ? "مش على القمر" : ("التردد " + Math.round(parseFloat(r.f)) + " " + r.p);
       h += '<div class="rcv-off"><div class="off-ico">' + ico("antenna") + '</div><h3>' + esc(r.n) + '</h3><p class="off-freq">مفتوحة على القمر — ' + esc(fl) + '</p><p class="off-note">' + esc(freqLine(r)) + '</p></div>';
@@ -836,14 +1062,88 @@
     return h;
   }
   function viewBouquet(key) {
+    if (key === "drama") {
+      if (!GUIDE) { loadGuide(function () { render(); }); return '<div class="page-head"><h1>دراما</h1></div><div class="note" style="margin-top:14px">لحظة واحدة…</div>'; }
+      var drows = recvList().filter(function (r) { return /drama|دراما/i.test(r.n || ""); });
+      var dh = '<div class="page-head"><h1>دراما</h1><div class="sub"><span>' + drows.length + ' قناة</span></div></div>';
+      dh += '<div class="r-list" style="margin-top:14px">' + drows.map(function (r) { return rcvRow(r, !!r.cid); }).join("") + "</div>";
+      return dh;
+    }
     if (!BQLABEL[key]) return notFound();
     if (!GUIDE) { loadGuide(function () { render(); }); return '<div class="page-head"><h1>' + esc(BQLABEL[key]) + '</h1></div><div class="note" style="margin-top:14px">لحظة واحدة…</div>'; }
     var rows = recvList().filter(function (r) { return r.bq === key && r.cid; });
-    var h = '<div class="page-head"><h1>' + esc(BQLABEL[key]) + '</h1><div class="sub"><span>' + rows.length + " قناة شغالة</span></div></div>";
-    if (!rows.length) return h + '<div class="note" style="margin-top:14px">مفيش قناة شغالة في الباقة دي دلوقتي.</div>';
+    var h = '<div class="page-head"><h1>' + esc(BQLABEL[key]) + '</h1><div class="sub"><span>' + plural(rows.length, 'قناة شغالة', 'قناتان شغالتان', 'قنوات شغالة', 'قناة شغالة');
+    if (!rows.length) return h + '<div class="note" style="margin-top:14px">مفيش قناة شغالة في الباقة دي دلوقتي. جرّب باقة تانية من صفحة القنوات.</div>';
     if (key === "movies") h += '<a class="guide-card" href="#/films"><span class="gc-ico">' + ico("films") + '</span><span class="gc-txt"><b>مكتبة الأفلام</b><span>' + (COUNTS.total || ALLITEMS().length) + ' فيلم ومسلسل بيتفرجوا جوه التطبيق</span></span><span class="gc-arrow">‹</span></a>';
     h += '<div class="r-list" style="margin-top:12px">' + rows.map(rcvRow).join("") + "</div>";
     return h;
+  }
+  function optRow(label, hint, opts, cur, key, extra) {
+    return '<div class="set-row"><div class="set-lbl"><b>' + esc(label) + '</b>' + (hint ? '<span>' + esc(hint) + '</span>' : "") + '</div>' +
+      '<div class="chips set-opts">' + opts.map(function (o) {
+        return '<button class="chip' + (o[0] === cur ? " on" : "") + '" data-set="' + key + '" data-val="' + o[0] + '">' + o[1] + '</button>';
+      }).join("") + '</div></div>' + (extra || "");
+  }
+  function viewSettings() {
+    var c = COUNTS;
+    var h = '<div class="page-head"><h1>الإعدادات</h1><div class="sub"><span>كل خيار هنا بيشتغل فعلًا وبيفضل محفوظ</span></div></div>';
+    h += '<div class="set-group"><h2>المشاهدة</h2>' +
+      optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
+      optRow("سرعة التشغيل", "بتتطبق على كل مشغل بيفتح بعد كده", [["0.75", "×٠٫٧٥"], ["1", "عادي"], ["1.25", "×١٫٢٥"], ["1.5", "×١٫٥"], ["2", "×٢"]], String(S.speed), "speed") +
+      optRow("كمّل من مكان ما وقفت", "المشغل بيرجع للثانية اللي إنت قفلت عندها", [["1", "مفعّل"], ["0", "مقفول"]], S.resume ? "1" : "0", "resume") +
+      optRow("شغّل اللي بعده تلقائيًا", "الحلقة اللي بعدها في المسلسل، والفيلم اللي بعده في البث المستمر", [["1", "مفعّل"], ["0", "مقفول"]], S.autoplayNext ? "1" : "0", "autoplayNext") +
+      '</div>';
+    h += '<div class="set-group"><h2>الشكل</h2>' +
+      optRow("الوضع", "نهاري أو ليلي", [["light", "نهاري"], ["dark", "ليلي"]], S.theme, "theme") +
+      optRow("حجم الخط", "بيأثر على العناوين والوصف في كل الشاشات", [["normal", "عادي"], ["large", "كبير"], ["small", "صغير"]], S.font, "font") +
+      '</div>';
+    h += '<div class="set-group"><h2>الصوت</h2>' +
+      optRow("أصوات الواجهة", "نغمة خفيفة عند فتح الأقسام والضغط على الأزرار", [["1", "مفعّل"], ["0", "مقفول"]], S.sound ? "1" : "0", "sound") +
+      '</div>';
+    h += '<div class="set-group"><h2>البيانات</h2>' +
+      '<div class="set-row"><div class="set-lbl"><b>الكاش والتحديثات</b><span>بيمسح نسخة الموقع المحفوظة عشان تفتح آخر نسخة</span></div>' +
+      '<div class="chips set-opts"><button class="chip" id="clearCache">امسح الكاش</button></div></div>' +
+      '<div class="set-row"><div class="set-lbl"><b>سجل المشاهدة</b><span>بيمسح «كمّل من حيث وقفت» و«شوف بعدين»</span></div>' +
+      '<div class="chips set-opts"><button class="chip" id="clearWatch">امسح السجل</button></div></div>' +
+      '</div>';
+    h += '<div class="set-group"><h2>عن التطبيق</h2><div class="set-about">' +
+      '<div><span>الإصدار</span><b>v' + (window.__VER || "71") + '</b></div>' +
+      '<div><span>المكتبة</span><b>' + ((c.arabicFilms || 0) + (c.foreignFilms || 0)) + ' فيلم · ' + (c.series || 0) + ' مسلسل · ' + (c.episodes || 0) + ' حلقة</b></div>' +
+      '<div><span>القنوات</span><b>' + (CHANNELS.length) + ' قناة · ' + (LIVECH.length) + ' قناة بث مستمر</b></div>' +
+      '<div><span>المصادر</span><b>قنوات رسمية وأرشيف الإنترنت</b></div>' +
+      '</div></div>';
+    h += '<div class="note" style="margin:16px">مفيش محتوى مقرصن. كل الأفلام والقنوات من مصادر رسمية، وأي عنصر مش متحقق مايتنشرش.</div>';
+    return h;
+  }
+  function bindSettings() {
+    var rows = document.querySelectorAll("[data-set]");
+    rows.forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute("data-set"), v = b.getAttribute("data-val");
+        if (k === "speed") v = parseFloat(v);
+        else if (k === "resume" || k === "autoplayNext" || k === "sound") v = v === "1";
+        setS(k, v);
+        if (k === "theme") applyLook();
+        if (k === "font") applyLook();
+        beep(720, 0.05);
+        render();
+        toast("اتحفظ");
+      };
+    });
+    var cc = document.getElementById("clearCache");
+    if (cc) cc.onclick = function () {
+      beep(520);
+      if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(function () {
+        toast("الكاش اتمسح — اقفل وافتح التطبيق");
+      });
+    };
+    var cw = document.getElementById("clearWatch");
+    if (cw) cw.onclick = function () {
+      beep(520);
+      saved.length = 0; write("saved", []); progress = {}; write("progress", {});
+      toast("سجل المشاهدة اتمسح");
+      render();
+    };
   }
   function viewSaved() {
     var items = saved.map(itemById).filter(Boolean);
@@ -868,8 +1168,79 @@
     if (parts[1]) parts[1].split("&").forEach(function (kv) { var a = kv.split("="); q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ""); });
     return { seg: path.split("/").filter(Boolean), q: q };
   }
+  function miniBar() {
+    var m = document.getElementById("miniP");
+    if (m) return m;
+    m = document.createElement("div");
+    m.id = "miniP";
+    m.className = "mini-p";
+    m.hidden = true;
+    m.innerHTML = '<button class="mp-close" aria-label="اقفل">×</button>';
+    document.body.appendChild(m);
+    m.addEventListener("click", function (e) {
+      if (e.target.classList.contains("mp-close")) { e.stopPropagation(); dropMini(); return; }
+      var cid = m.getAttribute("data-cid");
+      if (cid) location.hash = "#/channel/" + cid;
+    });
+    return m;
+  }
+  var MINI = null;
+  function stashMini(cid) {
+    if (!window.__PLAYED) { dropMini(); return; }
+    var st = document.querySelector(".pl-stage");
+    var fr = st && st.querySelector("iframe");
+    if (!fr || !cid) return;
+    MINI = { cid: cid, fr: fr };
+    var m = miniBar();
+    m.setAttribute("data-cid", cid);
+    m.hidden = false;
+    document.body.classList.add("has-mini");
+    fr.classList.add("mp-frame");
+    m.appendChild(fr);
+    var nm = document.querySelector(".pl-ov-name");
+    if (nm) m.insertAdjacentHTML("afterbegin", '<span class="mp-name">' + esc(nm.textContent) + '</span>');
+  }
+  function dropMini() {
+    document.body.classList.remove("has-mini");
+    window.__PLAYED = 0;
+    var m = document.getElementById("miniP");
+    if (m) { var f = m.querySelector("iframe"); if (f) f.remove(); m.hidden = true; m.removeAttribute("data-cid"); var n = m.querySelector(".mp-name"); if (n) n.remove(); }
+    MINI = null;
+  }
+  function restoreMini() {
+    var m = document.getElementById("miniP");
+    if (!m || m.hidden || !MINI) return;
+    var cid = location.hash.replace(/^#\/channel\//, "").split("?")[0];
+    if (cid !== MINI.cid) return;
+    var st = document.querySelector(".pl-stage");
+    if (!st) return;
+    var old = st.querySelector("iframe");
+    if (old) old.remove();
+    st.insertBefore(MINI.fr, st.firstChild);
+    dropMini();
+  }
+  function bindSwipe() {
+    var st = document.querySelector(".pl-stage");
+    if (!st) return;
+    var x0 = null, y0 = null;
+    st.addEventListener("touchstart", function (e) { var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    st.addEventListener("touchend", function (e) {
+      if (x0 === null) return;
+      var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
+      var cid = location.hash.replace(/^#\/channel\//, "").split("?")[0];
+      var nxt = dx < 0 ? nextChannelId(cid) : prevChannelId(cid);
+      if (nxt) { dropMini(); location.hash = "#/channel/" + nxt; }
+    }, { passive: true });
+  }
   function render() {
     var r = parseHash(), seg = r.seg, h;
+    if (seg[0] !== "channel") {
+      var st0 = document.querySelector(".pl-stage");
+      var fr0 = st0 && st0.querySelector("iframe");
+      if (fr0 && LASTCH) stashMini(LASTCH);
+    } else dropMini();
     if (!seg.length) h = viewHome();
     else if (seg[0] === "sections") h = viewSections();
     else if (seg[0] === "section") h = viewSection(seg[1]);
@@ -886,8 +1257,10 @@
     else if (seg[0] === "guide") h = viewGuide(seg[1], r.q.s);
     else if (seg[0] === "rcv") h = viewRcv(seg[1]);
     else if (seg[0] === "saved") h = viewSaved();
+    else if (seg[0] === "settings") h = viewSettings();
     else h = notFound();
     app.innerHTML = h;
+    toArDigits(app);
     paintBgs(app);
     document.body.classList.toggle("player-mode", seg[0] === "channel");
     app.classList.remove("fade-in"); void app.offsetWidth; app.classList.add("fade-in");
@@ -943,8 +1316,12 @@
         videoId: vid,
         playerVars: pv,
         events: {
-          onReady: function (e) { if (opts.fastQ) boostQuality(e.target); },
-          onStateChange: function (e) { if (e.data === 0 && opts.onEnded) opts.onEnded(); }
+          onReady: function (e) {
+            if (opts.fastQ) boostQuality(e.target);
+            try { if (S.speed && S.speed !== 1) e.target.setPlaybackRate(S.speed); } catch (err) {}
+          },
+          onStateChange: function (e) { if (e.data === 1) { window.__PLAYED = 1; } if (e.data === 0 && opts.onEnded) opts.onEnded(); },
+          onError: function () { window.__PLAYED = 0; try { toast('الفيديو مش متاح على الشبكة دي — جرّب قناة تانية'); } catch (er) {} }
         }
       });
     };
@@ -970,12 +1347,17 @@
       return true;
     } catch (e) { return false; }
   }
+  function wantHQ() {
+    if (S.quality === "high") return true;
+    if (S.quality === "saver") return false;
+    return fastNet();
+  }
   function ytUrl(vid, extra) {
-    var q = "rel=0&playsinline=1" + (fastNet() ? "&vq=hd1080" : "");
+    var q = "rel=0&playsinline=1&origin=" + encodeURIComponent(location.origin) + (wantHQ() ? "&vq=hd1080" : "");
     return "https://www.youtube.com/embed/" + vid + "?" + q + (extra ? "&" + extra : "");
   }
   function boostQuality(pl) {
-    if (!pl || !fastNet()) return;
+    if (!pl || !wantHQ()) return;
     try { pl.setPlaybackQualityRange && pl.setPlaybackQualityRange("hd1080", "highres"); } catch (e) {}
     try { pl.setPlaybackQuality && pl.setPlaybackQuality("hd1080"); } catch (e) {}
   }
@@ -1005,6 +1387,30 @@
     });
     return ytApiReady;
   }
+  function watchPlayer(hostSel, vid, cid) {
+    var t0 = Date.now(), done = false;
+    var stage = document.querySelector(hostSel);
+    if (!stage) return;
+    var fail = function () {
+      if (done) return;
+      done = true;
+      var pb = document.getElementById("pblock");
+      if (pb) pb.hidden = false;
+      try {
+        var bad = read("badch", {});
+        bad[cid] = Date.now();
+        write("badch", bad);
+      } catch (e) {}
+    };
+    var tick = setInterval(function () {
+      if (done) return;
+      var pl = players["tvHost"] || players["ytHost"];
+      var st = -1;
+      try { st = pl && pl.getPlayerState ? pl.getPlayerState() : -1; } catch (e) { st = -1; }
+      if (st === 1 || st === 3) { done = true; clearInterval(tick); return; }
+      if (Date.now() - t0 > 6500) { clearInterval(tick); fail(); }
+    }, 700);
+  }
   function guardMedia() {
     var wrap = document.querySelector(".player-wrap, .pl-stage");
     if (!wrap) return;
@@ -1026,10 +1432,14 @@
     if (!tp) return;
     tp.onclick = function () {
       var vid = tp.getAttribute("data-vid"), itemId = tp.getAttribute("data-item"), start = parseInt(tp.getAttribute("data-start") || "0", 10) || 0;
+      if (!S.resume) start = 0;
       var wrap = tp.parentNode;
       wrap.innerHTML = '<div id="ytHost" class="lc-host"></div>';
-      mountPlayer(document.getElementById("ytHost"), vid, { autoplay: true, start: start, fastQ: true });
+      var nxt = tp.getAttribute("data-next");
+      mountPlayer(document.getElementById("ytHost"), vid, { autoplay: true, start: start, fastQ: true,
+        onEnded: function () { if (S.autoplayNext && nxt) location.hash = nxt; } });
       if (itemId) trackPos("ytHost", itemId);
+      watchPlayer(".player-wrap", vid, itemId || vid);
     };
   }
   function bindInfinite() {
@@ -1059,7 +1469,17 @@
       document.addEventListener("fullscreenchange", paintFs);
       document.addEventListener("webkitfullscreenchange", paintFs);
     }
-    bindTapPlay(); bindInfinite();
+    bindTapPlay(); bindInfinite(); bindSwipe(); restoreMini();
+    if (document.querySelector("[data-set]")) bindSettings();
+    if (!window.__soundBound) {
+      window.__soundBound = 1;
+      document.addEventListener("click", function (e) {
+        var t = e.target.closest("a,button");
+        if (!t || t.id === "clearCache" || t.id === "clearWatch") return;
+        if (t.hasAttribute("data-set")) return;
+        beep(t.classList.contains("chip") ? 700 : 620, 0.05);
+      }, true);
+    }
     var fm = document.getElementById("filmMore");
     if (fm) fm.onclick = function () { filmShown += 30; render(); };
     var am = document.getElementById("archMore");
@@ -1105,6 +1525,11 @@
           onEnded: function () { location.hash = "#/livech/" + lcId + "?i=" + nxtI; }
         });
       }
+    }
+    var tv = document.getElementById("tvStage");
+    if (tv) {
+      mountPlayer(document.getElementById("tvHost"), tv.getAttribute("data-vid"), { autoplay: true, fastQ: true });
+      watchPlayer("#tvStage", tv.getAttribute("data-vid"), tv.getAttribute("data-cid"));
     }
     var v = document.getElementById("player");
     if (v) setupPlayer(v);
@@ -1156,6 +1581,17 @@
   function closeSearch() { overlay.hidden = true; input.value = ""; }
   function paintResults(q) {
     q = (q || "").trim();
+    if (/^[0-9]{1,4}$/.test(q) && q.length >= 1) {
+      var num = parseInt(q, 10), hitCh = null;
+      if (GUIDE) { var rr = recvList()[num - 1]; if (rr) hitCh = rr.cid ? chById(rr.cid) : null; }
+      if (!hitCh) hitCh = CHANNELS.filter(function (c) { return c.num === num; })[0];
+      if (hitCh) {
+        results.innerHTML = '<div class="sr-group"><h4>قناة رقم ' + num + '</h4>' +
+          '<a class="sr-item" href="#/channel/' + hitCh.id + '">' + logo(hitCh) + '<div><div class="sr-t">' + esc(hitCh.name) + '</div><div class="sr-s">' + esc(hitCh.catName) + ' · اضغط للتشغيل</div></div></a></div>';
+        return;
+      }
+    }
+    if (q.length === 1) { results.innerHTML = '<div class="sr-hint">اكتب حرفين على الأقل، أو رقم قناة.</div>'; return; }
     var ql = q.toLowerCase();
     function hit(t) { return !q || String(t || "").toLowerCase().indexOf(ql) > -1; }
     var chs = CHANNELS.filter(function (c) { return hit(c.name) || hit(c.catName); }).slice(0, q ? 5 : 4);
@@ -1227,10 +1663,16 @@
     var dark = document.documentElement.getAttribute("data-theme") === "dark";
     var next = dark ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
+    setS("theme", next);
     try { localStorage.setItem("sahra.theme", next); } catch (e) {}
     paintTheme();
   };
+  window.__VER = VER;
+  try { var t0 = localStorage.getItem("sahra.theme"); if (t0 && !read("settings", {}).theme) S.theme = t0; } catch (e) {}
+  applyLook();
   paintTheme();
+  var setBtn = document.getElementById("settingsBtn");
+  if (setBtn) setBtn.onclick = function () { beep(700, 0.05); location.hash = "#/settings"; };
   document.getElementById("searchBtn").onclick = openSearch;
   document.getElementById("searchClose").onclick = closeSearch;
   input.addEventListener("input", function () { paintResults(input.value); });
