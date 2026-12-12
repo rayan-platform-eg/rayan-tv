@@ -2,14 +2,17 @@
 (function () {
   "use strict";
 
-  var VER = "52";
+  var VER = "55";
   var CHANNELS = DATA.channels || [], FILMS = DATA.films || [], SERIES = DATA.series || [], PICKS = DATA.picks || [], MODERN = DATA.modern || [], ARABIC = DATA.arabic || [], SUBBED = DATA.subtitled || [], LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
+  var SECFIELD = { modern: "modern", classic: "films", series: "series" };
+  function secField(k) { return SECFIELD[k] || k; }
   var SECSTATE = {};
   function syncVars() { FILMS = DATA.films || FILMS; MODERN = DATA.modern || MODERN; SERIES = DATA.series || SERIES; }
   function needSection(key, cb) {
-    if (DATA[key]) { syncVars(); if (cb) cb(); return true; }
+    if (DATA[secField(key)]) { syncVars(); if (cb) cb(); return true; }
+    if (SECSTATE[key] === "done") { syncVars(); if (cb) cb(); return true; }
     if (SECSTATE[key] === "loading") { (SECSTATE[key + "_cb"] = SECSTATE[key + "_cb"] || []).push(cb); return false; }
     SECSTATE[key] = "loading"; SECSTATE[key + "_cb"] = cb ? [cb] : [];
     var sc = document.createElement("script");
@@ -22,6 +25,7 @@
     if (kind === "modern") return ["modern"];
     if (kind === "series") return ["series"];
     if (kind === "arabic" || kind === "sub" || kind === "pick") return [];
+    if (kind === "all") return ["modern", "classic", "series"];
     return ["classic"];
   }
   function ALLITEMS() {
@@ -138,7 +142,7 @@
     var sub = it.seasons ? (it.seasons.length + " مواسم · " + it.epcount + " حلقة")
       : it.kind === "series" ? (it.ep || "مسلسل")
       : it.kind === "pick" ? (it.picknote || "حلقة مختارة")
-      : (it.year + (it.dur ? " · " + fmtDur(it.dur) : ""));
+      : ((it.noYear ? "" : it.year) + (it.dur && !it.noYear ? " · " + fmtDur(it.dur) : ""));
     var sec = it.sec ? "?s=" + it.sec : "";
     return '<a class="p-card" href="#/watch/' + it.id + sec + '">' +
       '<div class="poster" data-bg="url(\'' + smallPoster(it.poster) + '\')"></div>' +
@@ -332,7 +336,7 @@
   }
   function viewFilms(kind, region, sortBy, dec) {
     kind = kind || "all"; region = region || "all"; sortBy = sortBy || "new"; dec = dec || "all";
-    var needs = needForKind(kind), missing = needs.filter(function (k) { return !DATA[k]; });
+    var needs = needForKind(kind), missing = needs.filter(function (k) { return !DATA[secField(k)]; });
     if (missing.length) {
       var pending = false;
       missing.forEach(function (k) { if (needSection(k, function () { render(); })) pending = true; });
@@ -386,7 +390,7 @@
     var it = itemById(id);
     if (!it) {
       var q0 = parseHash().q || {}, wantSec = q0.s || "";
-      if (wantSec && DATA[wantSec] === undefined && SECSTATE[wantSec] !== "loading") {
+      if (wantSec && !DATA[secField(wantSec)] && SECSTATE[wantSec] !== "loading" && SECSTATE[wantSec] !== "done") {
         needSection(wantSec, function () { render(); });
         return '<div class="note" style="margin:16px">بيحمّل…</div>';
       }
@@ -1141,6 +1145,9 @@
   function openSearch() {
     overlay.hidden = false;
     if (!ARCHIVE) loadArchive(function () { if (!overlay.hidden) paintResults(input.value || ""); });
+    ["modern", "classic", "series"].forEach(function (k) {
+      if (!DATA[secField(k)]) needSection(k, function () { if (!overlay.hidden) paintResults(input.value || ""); });
+    });
     setTimeout(function () { input.focus(); }, 60);
     paintResults("");
   }
