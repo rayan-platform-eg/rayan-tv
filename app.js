@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "179";
+  var VER = "180";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -1592,7 +1592,13 @@
     }
     if (q.length === 1) { results.innerHTML = '<div class="sr-hint">اكتب حرفين على الأقل، أو رقم قناة.</div>'; return; }
     var ql = q.toLowerCase();
-    function hit(t) { return !q || String(t || "").toLowerCase().indexOf(ql) > -1; }
+    function normAr(s) {
+      return String(s || "").replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+        .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627").replace(/\u0649/g, "\u064A")
+        .replace(/\u0629/g, "\u0647").replace(/\u0624/g, "\u0648").replace(/\u0626/g, "\u064A").toLowerCase();
+    }
+    var nq = normAr(q);
+    function hit(t) { return !q || normAr(t).indexOf(nq) > -1; }
     var chs = CHANNELS.filter(function (c) { return hit(c.name) || hit(c.catName); }).slice(0, q ? 5 : 4);
     var its = ALLITEMS().filter(function (i) { return hit(i.ar) || hit(i.en) || hit(i.genre) || (i.year && String(i.year).indexOf(q) > -1); }).slice(0, q ? 8 : 6);
     var eps = [];
@@ -1610,7 +1616,7 @@
       }
     }
     var arc = [];
-    if (q && ARCHIVE) {
+    if (false && q && ARCHIVE) {
       for (var ai = 0; ai < ARCHIVE.length && arc.length < 6; ai++) {
         if (hit(ARCHIVE[ai][0])) arc.push({ idx: ai, a: ARCHIVE[ai] });
       }
