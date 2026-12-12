@@ -2,18 +2,18 @@
 (function () {
   "use strict";
 
-  var VER = "175";
+  var VER = "176";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
-  var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = notPend(DATA.films), SERIES = notPend(DATA.series), PICKS = notPend(DATA.picks), MODERN = notPend(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
+  var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
   var SECFIELD = { modern: "modern", classic: "films", series: "series" };
   function secField(k) { return SECFIELD[k] || k; }
   var SECSTATE = {};
-  function syncVars() { FILMS = notPend(DATA.films || FILMS); MODERN = notPend(DATA.modern || MODERN); SERIES = notPend(DATA.series || SERIES); ARABIC = verifiedOnly(DATA.arabic || ARABIC); SUBBED = verifiedOnly(DATA.subtitled || SUBBED); }
+  function syncVars() { FILMS = verifiedOnly(DATA.films || FILMS); MODERN = verifiedOnly(DATA.modern || MODERN); SERIES = verifiedOnly(DATA.series || SERIES); ARABIC = verifiedOnly(DATA.arabic || ARABIC); SUBBED = verifiedOnly(DATA.subtitled || SUBBED); }
   function needSection(key, cb) {
     if (DATA[secField(key)]) { syncVars(); if (cb) cb(); return true; }
     if (SECSTATE[key] === "done") { syncVars(); if (cb) cb(); return true; }
@@ -285,7 +285,7 @@
           '<span class="sb-name">' + esc(x[0]) + '</span>' +
           '<span class="sb-n">' + esc(x[1]) + '</span></a>';
       }).join("") + "</div>" +
-      '<div class="live-count">شغال دلوقتي: ' + arD((COUNTS.verifiedItems || 0) + (COUNTS.verifiedChannels || CHANNELS.length)) +
+      '<div class="live-count">شغال دلوقتي: ' + arD(ALLITEMS().length + CHANNELS.length) +
         ' · لسه بيتفحص: ' + arD(Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)))) + "</div></section>";
     /* 2) كمّل من حيث وقفت */
     var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
@@ -897,17 +897,12 @@
   }
   var SECCOUNT = { "arabic-films": "arabicFilms", "foreign-films": "foreignFilms", "series": "series", "series-ar": "seriesAr", "series-foreign": "seriesForeign", "picks": "picks", "docs": "docs" };
   function sectionCount(key) {
-    var c = SECCOUNT[key];
-    if (c && COUNTS[c] !== undefined) {
-      var chs = (key === "docs" || key === "news") ? channelsOf(key === "news" ? "news" : "doc").length : 0;
-      return COUNTS[c] + chs;
-    }
     var d = sectionData(key); return d ? d.chs.length + d.items.length : 0;
   }
   function viewSections() {
     var h = '<div class="page-head"><h1>الأقسام</h1><div class="sub"><span>كل قسم لوحده</span></div></div>';
     var shown = SECTIONS.filter(function (x) {
-      if (x[0] === "series-foreign") return (COUNTS.seriesForeign || 0) > 0;
+      if (x[0] === "series-foreign") return seriesOf("foreign").length > 0;
       if (x[0] === "kids" || x[0] === "religion" || x[0] === "sport") return channelsOf(x[0]).length > 0;
       return true;
     });
@@ -915,7 +910,7 @@
       return '<a class="sec-card' + (x[3] === "#FBBF31" ? " light" : "") + '" href="#/section/' + x[0] + '" style="background:' + x[3] + '">' +
         '<span class="sec-ico">' + ico(x[5]) + "</span>" +
         '<span class="sec-name">' + x[1] + "</span>" +
-        '<span class="sec-sub">' + sectionCount(x[0]) + " · " + x[2] + "</span></a>";
+        '<span class="sec-sub">' + (sectionCount(x[0]) ? sectionCount(x[0]) + " · " + x[2] : "قريبًا") + "</span></a>";
     }).join("") + "</div>";
     h += '<div class="note" style="margin-top:18px">كل الأقسام مبنية على محتوى رسمي: قنوات بث مباشر من أصحابها، وأفلام كلاسيكية من أرشيف الإنترنت، وأفلام عربية من قنوات رسمية.</div>';
     return h;
@@ -1078,7 +1073,7 @@
     var rows = recvList().filter(function (r) { return r.bq === key && r.cid; });
     var h = '<div class="page-head"><h1>' + esc(BQLABEL[key]) + '</h1><div class="sub"><span>' + plural(rows.length, 'قناة شغالة', 'قناتان شغالتان', 'قنوات شغالة', 'قناة شغالة');
     if (!rows.length) return h + '<div class="note" style="margin-top:14px">مفيش قناة شغالة في الباقة دي دلوقتي. جرّب باقة تانية من صفحة القنوات.</div>';
-    if (key === "movies") h += '<a class="guide-card" href="#/films"><span class="gc-ico">' + ico("films") + '</span><span class="gc-txt"><b>مكتبة الأفلام</b><span>' + (COUNTS.total || ALLITEMS().length) + ' فيلم ومسلسل بيتفرجوا جوه التطبيق</span></span><span class="gc-arrow">‹</span></a>';
+    if (key === "movies") h += '<a class="guide-card" href="#/films"><span class="gc-ico">' + ico("films") + '</span><span class="gc-txt"><b>مكتبة الأفلام</b><span>' + ALLITEMS().length + ' فيلم ومسلسل بيتفرجوا جوه التطبيق</span></span><span class="gc-arrow">‹</span></a>';
     h += '<div class="r-list" style="margin-top:12px">' + rows.map(rcvRow).join("") + "</div>";
     return h;
   }
