@@ -428,7 +428,7 @@ body.player-mode .app{padding-top:0;padding-bottom:0}
 .pm-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- stage 1: channel rows ---------- */
-.ch-list{height:calc(100vh - 214px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ch-list{height:calc(100vh - 214px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 .ch-row{display:flex;align-items:center;gap:10px;height:64px;padding:0 16px;border-bottom:1px solid #EEF3F9;text-decoration:none;color:inherit;background:var(--surface)}
 .ch-row:active{background:#F4F8FC}
 .cr-num{flex:0 0 auto;min-width:44px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--primary);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
