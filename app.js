@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "242";
+  var VER = "243";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -502,7 +502,8 @@
       missing.forEach(function (k) { if (needSection(k, function () { render(); })) pending = true; });
       return '<div class="page-head"><h1>المكتبة</h1></div><div class="note" style="margin:16px">بيحمّل القسم…</div>';
     }
-    var list = ALLITEMS().filter(function (it) {
+    var src = kind === "arabic" ? ARABIC : ALLITEMS();
+    var list = src.filter(function (it) {
       if (it.kind !== "film") return false;
       if (it.geo === "blocked" || it.geo === "pending" || it.geo === "unverified") return false;
       if (kind === "all") return true;
@@ -510,7 +511,7 @@
       if (kind === "modern") return it.sec === "modern" && (region === "all" || it.region === region);
       if (kind === "sub") return !!it.subtitled;
       if (kind === "foreign") return it.lang !== "ar";
-      if (kind === "arabic") return it.lang === "ar" && (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
+      if (kind === "arabic") return (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
       if (kind === "classic") return it.sec === "classic";
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
