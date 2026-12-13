@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "249";
+  var VER = "251";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -15,11 +15,25 @@
   }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
   var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), OFFICIAL_FILMS = verifiedOnly(DATA.officialFilms), OFFICIAL_TV = verifiedOnly(DATA.officialTv), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
-  var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
   var SECFIELD = { modern: "modern", classic: "films", series: "series" };
   function secField(k) { return SECFIELD[k] || k; }
   var SECSTATE = {};
+  var CATALOGS = ["modern", "classic", "series"];
+  function catalogReady(keys) { return (keys || CATALOGS).every(function (k) { return !!DATA[secField(k)]; }); }
+  function catalogFailed(keys) { return (keys || CATALOGS).some(function (k) { return SECSTATE[k] === "failed"; }); }
+  function catalogNote(failed) {
+    return failed ? '<div class="note" style="margin:16px" role="status">المحتوى ما اتحمّلش. حدّث الصفحة وجرّب تاني.</div>'
+      : '<div class="note" style="margin:16px" role="status">بيحمّل المحتوى…</div>';
+  }
+  function ensureCatalog(keys, cb) {
+    keys.forEach(function (k) {
+      if (!DATA[secField(k)] && !SECSTATE[k]) needSection(k, cb);
+      else if (SECSTATE[k] === "loading" && SECSTATE[k + "_cb"].indexOf(cb) === -1) SECSTATE[k + "_cb"].push(cb);
+    });
+  }
+  function displayedTitleCount() { return catalogReady() ? arD(ALLITEMS().length) + ' عنوان معروض' : (catalogFailed() ? 'إجمالي العناوين غير متاح' : 'بيتحسب إجمالي العناوين…'); }
+
   function syncVars() { FILMS = verifiedOnly(DATA.films || FILMS); MODERN = verifiedOnly(DATA.modern || MODERN); SERIES = verifiedOnly(DATA.series || SERIES); ARABIC = verifiedOnly(DATA.arabic || ARABIC); SUBBED = verifiedOnly(DATA.subtitled || SUBBED); }
   function needSection(key, cb) {
     if (DATA[secField(key)]) { syncVars(); if (cb) cb(); return true; }
@@ -28,16 +42,17 @@
     SECSTATE[key] = "loading"; SECSTATE[key + "_cb"] = cb ? [cb] : [];
     var sc = document.createElement("script");
     sc.src = SECFILES[key] + "?v=" + VER;
-    sc.onload = function () { SECSTATE[key] = "done"; syncVars(); (SECSTATE[key + "_cb"] || []).forEach(function (f) { f && f(); }); };
+    function finish(ok) {
+      SECSTATE[key] = ok && DATA[secField(key)] ? "done" : "failed";
+      syncVars();
+      var queued = SECSTATE[key + "_cb"] || [];
+      delete SECSTATE[key + "_cb"];
+      queued.forEach(function (f) { if (f) f(); });
+    }
+    sc.onload = function () { finish(true); };
+    sc.onerror = function () { finish(false); };
     document.head.appendChild(sc);
     return false;
-  }
-  function needForKind(kind) {
-    if (kind === "modern") return ["modern"];
-    if (kind === "series") return ["series"];
-    if (kind === "pick") return [];
-    if (kind === "sub") return [];
-    return ["modern", "classic"];
   }
   function dedupe(list) {
     var seen = {}, out = [];
@@ -227,7 +242,7 @@
       : it.kind === "pick" ? (it.picknote || "حلقة مختارة")
       : ((it.noYear ? "" : it.year) + (it.dur ? (it.noYear ? "" : " · ") + fmtDur(it.dur) : ""));
     var sec = it.sec ? "?s=" + it.sec : "";
-    return '<a class="p-card" href="#/watch/' + it.id + sec + '">' +
+    return '<a class="p-card" href="#/watch/' + encodeURIComponent(it.id) + sec + '">' +
       '<div class="poster" data-bg="url(\'' + smallPoster(it.poster) + '\')"></div>' +
       (it.seasons ? "" : '<span class="p-badge">' + (it.subtitled ? "مترجم" : it.kind === "pick" ? "حلقة" : esc(it.genre)) + "</span>") +
       '<div class="p-body"><div class="' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "p-title" : "p-title p-title-en") + '"' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "" : ' dir="ltr" lang="en"') + '>' + esc(it.ar) + '</div>' +
@@ -238,7 +253,7 @@
   }
   function filmCard(it) {
     var p = getProgress(it.id);
-    return '<a class="f-card" href="#/watch/' + it.id + '">' +
+    return '<a class="f-card" href="#/watch/' + encodeURIComponent(it.id) + '">' +
       '<div class="poster" style="background-image:url(\'' + it.poster + '\')"></div>' +
       '<div class="f-body"><h3>' + esc(it.ar) + "</h3>" +
       '<div class="f-sub"><span>' + esc(it.year) + "</span><span>·</span><span>" + esc(it.genre) + "</span>" +
@@ -266,7 +281,9 @@
       var parts = [];
       // count only what is actually shown: an empty (all-unverified) section must
       // read "قريبًا", never a stored total of hidden items.
-      var itN = d.items ? d.items.length : (SECCOUNT[k] ? (COUNTS[SECCOUNT[k]] || 0) : 0);
+      var waiting = !catalogReady(sectionNeeds(k));
+      var itN = waiting ? 0 : d.items.length;
+      if (waiting) parts.push(catalogFailed(sectionNeeds(k)) ? 'لم يكتمل التحميل' : 'بيحمّل…');
       if (itN) parts.push(itTxt(itN));
       if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
       // an empty section is not shown at all: no "قريبًا" cards on the home page
@@ -278,19 +295,7 @@
   function viewHome() {
     var PREV = DATA.preview || {};
     var h = "";
-    var pids = Object.keys(progress);
-    if (pids.length && pids.some(function (id) { return !itemById(id); })) {
-      var need = [];
-      if (!DATA.modern) need.push("modern");
-      if (!DATA.films) need.push("classic");
-      if (need.length && !need.some(function (k) { return SECSTATE[k] === "loading"; })) {
-        need.forEach(function (k) { needSection(k, function () { if (!parseHash().seg.length) render(); }); });
-      }
-    }
-    /* series counts on the home cards need the series file loaded; load it once */
-    if (!DATA.series && SECSTATE.series !== "loading" && SECSTATE.series !== "done") {
-      needSection("series", function () { if (!parseHash().seg.length) render(); });
-    }
+    ensureCatalog(CATALOGS, render);
     /* 1) أيقونات الأقسام — أول حاجة يشوفها */
     h += '<section class="sec-home"><div class="section-head"><h2>الأقسام</h2></div>' +
       '<div class="sec-grid stagger">' + homeSecs().map(function (x) {
@@ -299,7 +304,7 @@
           '<span class="sb-name">' + esc(x[0]) + '</span>' +
           '<span class="sb-n">' + esc(x[1]) + '</span></a>';
       }).join("") + "</div>" +
-      '<div class="live-count">شغال دلوقتي: ' + arD(ALLITEMS().length + CHANNELS.length) + " عنوان وقناة</div>" +
+      '<div class="live-count">المتوفر على المنصة: ' + displayedTitleCount() + " · " + arD(CHANNELS.length) + " قناة</div>" +
       '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
     /* 2) كمّل من حيث وقفت */
     var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
@@ -308,7 +313,7 @@
       h += '<div class="resume-head"><h2>كمّل من حيث وقفت</h2><a href="#/saved">الكل</a></div>';
       h += '<div class="row resume-row stagger">' + watching0.map(function (x) {
         var it = x.it, pct = Math.min(100, Math.round(x.p.t / (x.p.d || 1) * 100));
-        return '<a class="r-card" href="#/watch/' + it.id + (it.sec ? "?s=" + it.sec : "") + '">' +
+        return '<a class="r-card" href="#/watch/' + encodeURIComponent(it.id) + (it.sec ? "?s=" + it.sec : "") + '">' +
           '<span class="r-thumb" data-bg="url(\'' + smallPoster(it.poster) + '\')"></span>' +
           '<span class="r-bar"><i style="width:' + pct + '%"></i></span>' +
           '<span class="r-t">' + esc(it.ar) + '</span>' +
@@ -341,11 +346,12 @@
       '<span class="cr-sub">' + (c.recorded ? 'مسجّلة · ' : '<i class="live-dot"></i>مباشر · ') + esc(c.catName) + '</span></span>' +
       '<span class="cr-btn">شغّل</span></a>';
   }
+  function matchesChannelCat(c, cat) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); }
   function setupChList() {
     var el = document.getElementById("chList");
     if (!el) return;
     var cat = (parseHash().q || {}).c || "all";
-    var rows = CHANNELS.filter(function (c) { return cat === "all" || c.cat === cat; });
+    var rows = CHANNELS.filter(function (c) { return matchesChannelCat(c, cat); });
     rows.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
     var H = 64, buf = 6, raf = 0;
     function draw() {
@@ -363,19 +369,17 @@
     draw();
   }
   function viewChannels(cat) {
-    if (!GUIDE) loadGuide(function () { render(); });
     cat = cat || "all";
-    var list = CHANNELS.filter(function (c) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); });
-    var listAll = ALLCH.filter(function (c) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); });
-    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, 'قناة', 'قناتان', 'قنوات', 'قناة') + ' بتبثّ دلوقتي من ' + arD(listAll.length) + (listAll.length > list.length ? " · الباقي بيظهر أول ما يبدأ بثّه" : "");
-    h += '<div class="chips" style="margin-top:12px">' + CATS.filter(function (c) {
-      if (c[0] === "all") return true;
-      if (c[0] === "eg") return ALLCH.some(function (x) { return x.eg; });
-      return ALLCH.some(function (x) { return x.cat === c[0]; });
+    var list = CHANNELS.filter(function (c) { return matchesChannelCat(c, cat); });
+    var recorded = list.filter(function (c) { return c.recorded; }).length;
+    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' متاحة · ' + arD(list.length - recorded) + ' مباشر' + (recorded ? ' · ' + arD(recorded) + ' مسجّلة' : '') + '</span></div></div>';
+    h += '<div class="chips wrap-chips" style="margin-top:12px">' + CATS.filter(function (c) {
+      return c[0] === "all" || CHANNELS.some(function (x) { return matchesChannelCat(x, c[0]); });
     }).map(function (c) {
       return '<a class="chip ' + (c[0] === cat ? "on" : "") + '" href="#/channels' + (c[0] === "all" ? "" : "?c=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + "</div>";
-    h += '<div class="ch-list" id="chList"></div>';
+    h += list.length ? '<div class="ch-list" id="chList"></div>'
+      : '<div class="empty"><h3>مفيش قنوات متاحة للفئة دي دلوقتي</h3><a class="btn btn-solid" href="#/channels">كل القنوات</a></div>';
     return h;
   }
   var LASTCH = "";
@@ -502,21 +506,18 @@
   }
   function viewFilms(kind, region, sortBy, dec) {
     kind = kind || "all"; region = region || "all"; sortBy = sortBy || "new"; dec = dec || "all";
-    if (kind === "series" || kind === "pick") { location.replace("#/section/" + (kind === "series" ? "series-ar" : "picks")); return '<div class="note">لحظة…</div>'; }
-    var needs = needForKind(kind).concat(["modern", "classic", "series"]).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
-    var missing = needs.filter(function (k) { return !DATA[secField(k)]; });
-    if (missing.length) {
-      var pending = false;
-      missing.forEach(function (k) { if (needSection(k, function () { render(); })) pending = true; });
-      return '<div class="page-head"><h1>المكتبة</h1></div><div class="note" style="margin:16px">بيحمّل القسم…</div>';
+    if (kind === "series" || kind === "pick") { location.replace("#/section/" + (kind === "series" ? "series" : "picks")); return '<div class="note">لحظة…</div>'; }
+    if (!catalogReady()) {
+      ensureCatalog(CATALOGS, render);
+      return '<div class="page-head"><h1>المكتبة</h1></div>' + catalogNote(catalogFailed());
     }
-    var src = kind === "arabic" ? ARABIC : ALLITEMS();
+    var src = kind === "arabic" ? arabicFilms() : ALLITEMS();
     var list = src.filter(function (it) {
       if (it.kind !== "film") return false;
       if (it.geo === "blocked" || it.geo === "pending" || it.geo === "unverified") return false;
       if (kind === "all") return true;
       if (kind === "modern" && dec !== "all" && String(it.year).slice(0, 3) + "0s" !== dec) return false;
-      if (kind === "modern") return it.sec === "modern" && (region === "all" || it.region === region);
+      if (kind === "modern") return it.sec === "modern" && (region === "all" || modernRegion(it) === region);
       if (kind === "sub") return !!it.subtitled;
       if (kind === "foreign") return it.lang !== "ar";
       if (kind === "arabic") return (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
@@ -524,17 +525,18 @@
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
     });
-    var chips = [["all", "كل الأفلام"], ["arabic", "أفلام عربية"], ["foreign", "أفلام أجنبية"], ["modern", "أفلام حديثة"], ["classic", "أفلام كلاسيكية"], ["sub", "مترجم"], ["doc", "وثائقي"]];
-    var extraChips = [["#/section/series", "مسلسلات"], ["#/section/picks", "حلقات مختارة"]];
-    var h = '<div class="page-head"><h1>المكتبة</h1><div class="sub"><span>' + ARABIC.length + ' فيلم عربي · ' + verifiedOnly(MODERN).length + ' فيلم حديث · ' + verifiedOnly(FILMS).length + ' فيلم كلاسيكي · ' + verifiedOnly(SERIES).length + ' مسلسل · ' + vEpisodes() + ' حلقة · من أرشيف الإنترنت وقنوات رسمية</span></div></div>';
+    var chips = [["all", "كل الأفلام"], ["arabic", "أفلام مصرية"], ["foreign", "أفلام أجنبية"], ["modern", "أفلام حديثة"], ["classic", "أفلام كلاسيكية"], ["sub", "مترجم"], ["doc", "وثائقي"]];
+    var extraChips = [["#/section/series", "مسلسلات"]];
+    if (PICKS.length) extraChips.push(["#/section/picks", "حلقات مختارة"]);
+    var h = '<div class="page-head"><h1>المكتبة</h1><div class="sub"><span>' + arabicFilms().length + ' فيلم مصري · ' + verifiedOnly(MODERN).length + ' فيلم حديث · ' + verifiedOnly(FILMS).length + ' فيلم كلاسيكي · ' + verifiedOnly(SERIES).length + ' مسلسل · ' + vEpisodes() + ' حلقة · من أرشيف الإنترنت وقنوات رسمية</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:14px">' + chips.map(function (c) {
       return '<a class="chip ' + (c[0] === kind ? "on" : "") + '" href="#/films' + (c[0] === "all" ? "" : "?k=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + extraChips.map(function (c) {
       return '<a class="chip" href="' + c[0] + '">' + c[1] + " ←</a>";
     }).join("") + "</div>";
     if (kind === "modern") {
-      var arN = MODERN.filter(function (x) { return x.region === "ar"; }).length;
-      var inN = MODERN.filter(function (x) { return x.region === "intl"; }).length;
+      var arN = MODERN.filter(function (x) { return modernRegion(x) === "ar"; }).length;
+      var inN = MODERN.filter(function (x) { return modernRegion(x) === "intl"; }).length;
       var subs = [["all", "الكل (" + MODERN.length + ")"], ["ar", "عربي (" + arN + ")"], ["intl", "أجنبي (" + inN + ")"]];
       h += '<div class="chips sub-chips">' + subs.map(function (c) {
         return '<a class="chip ' + (c[0] === region ? "on" : "") + '" href="#/films?k=modern' + (c[0] === "all" ? "" : "&r=" + c[0]) + '">' + c[1] + "</a>";
@@ -550,6 +552,8 @@
         return sortBy === "old" ? ya - yb : yb - ya;
       });
     }
+    h += '<div class="live-count" role="status">نتائج الفلتر: ' + arD(list.length) + ' فيلم</div>';
+    if (!list.length) return h + '<div class="empty"><h3>مفيش أفلام بالفلاتر دي</h3><a class="btn btn-solid" href="#/films">كل الأفلام</a></div>';
     var shown = list.slice(0, filmShown);
     h += '<div class="grid c3 stagger" style="margin-top:14px">' + shown.map(posterCard).join("") + "</div>";
     if (list.length > shown.length) {
@@ -558,19 +562,18 @@
     return h;
   }
 
-  var BLOCKEDMAP = null;
+  function modernRegion(it) { return it.region || (it.lang === "ar" ? "ar" : "intl"); }
   function blockedItem(id) {
-    if (!BLOCKEDMAP) {
-      BLOCKEDMAP = {};
-      ["arabic", "modern", "films", "series", "picks", "subtitled", "officialDocs", "officialFilms", "officialTv"].forEach(function (k) {
-        (DATA[k] || []).forEach(function (x) { if (x && x.geo === "blocked") BLOCKEDMAP[x.id] = x; });
-      });
+    var fields = ["arabic", "modern", "films", "series", "picks", "subtitled", "officialDocs", "officialFilms", "officialTv"];
+    for (var i = 0; i < fields.length; i++) {
+      var hit = (DATA[fields[i]] || []).find(function (x) { return x && x.id === id && x.geo === "blocked"; });
+      if (hit) return hit;
     }
-    return BLOCKEDMAP[id] || null;
+    return null;
   }
   function viewBlocked(b) {
     return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span>' +
-      '<h2>الفيلم مش متاح في مصر حاليًا</h2>' +
+      '<h2>' + (b.kind === "series" ? "المسلسل" : "الفيلم") + ' مش متاح في مصر حاليًا</h2>' +
       '<p>' + esc(b.ar) + (b.year ? " · " + esc(b.year) : "") + '</p>' +
       '<p style="margin-top:8px">' + esc(b.blockedReason || "بنحاول نجيب نسخة قانونية شغالة من صاحب الحق، وبنراجعها قبل ما تنزل.") + '</p>' +
       '<div class="pl-off-btns"><a class="btn btn-solid" href="#/films">رجّعني للمكتبة</a></div></div>';
@@ -582,16 +585,9 @@
     }
     var it = itemById(id);
     if (!it) {
-      var q0 = parseHash().q || {}, wantSec = q0.s || "";
-      if (/^\d+$/.test(wantSec)) wantSec = ""; // ?s=1 is a season on watch links, not a section
-      // legacy/refreshed links to a series without ?s=series: load the series file on demand
-      if (!wantSec && /^ser-/.test(id) && !DATA.series && SECSTATE.series !== "loading" && SECSTATE.series !== "done") {
-        needSection("series", function () { render(); });
-        return '<div class="note" style="margin:16px">بيحمّل…</div>';
-      }
-      if (wantSec && !DATA[secField(wantSec)] && SECSTATE[wantSec] !== "loading" && SECSTATE[wantSec] !== "done") {
-        needSection(wantSec, function () { render(); });
-        return '<div class="note" style="margin:16px">بيحمّل…</div>';
+      if (!catalogReady()) {
+        ensureCatalog(CATALOGS, render);
+        return catalogNote(catalogFailed());
       }
       return notFound();
     }
@@ -609,6 +605,8 @@
       epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
       if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); yt = true; }
     }
+    // Use the existing browser-compatible derivative of the same Archive.org item.
+    if (it.id === "ar-dananir.1940" && /\.avi$/i.test(playUrl || "")) playUrl = playUrl.replace(/\.avi$/i, ".mp4");
     var tapPoster = it.poster || ("https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg");
     var nextEp = null;
     if (seasons) {
@@ -622,12 +620,12 @@
       }
     }
     var h = yt
-      ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + it.id + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
+      ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + encodeURIComponent(it.id) + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
       : '<div class="player-wrap fade-in"><video id="player" controls playsinline preload="metadata" poster="' + it.poster + '">' +
         '<source src="' + playUrl + '" type="video/mp4"></video></div>';
     h += '<div class="page-head"><h1>' + esc(it.ar) + "</h1>" +
       (it.en && it.en !== it.ar ? '<div class="en-line" dir="ltr">' + esc(it.en) + "</div>" : "") +
-      '<div class="sub"><span class="pill">' + (it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : "فيلم") + "</span>" +
+      '<div class="sub"><span class="pill">' + (it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : it.kind === "episode" ? "حلقة تلفزيونية" : "فيلم") + "</span>" +
       "<span>" + esc(it.year) + "</span><span>·</span><span>" + esc(it.genre) + "</span>" +
       (it.dur ? "<span>·</span><span>" + fmtDur(it.dur) + "</span>" : "") + "</div></div>";
     if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3><p>جرّب تفتحه على يوتيوب أو ارجع للقائمة.</p><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
@@ -639,10 +637,10 @@
       var season2 = seasons.filter(function (x) { return x.s === curS; })[0] || seasons[0];
       h += '<div class="ep-head"><h2>الحلقات</h2><span class="pill">' + epTitle + "</span></div>";
       h += '<div class="chips ep-seasons">' + seasons.map(function (x) {
-        return '<a class="chip ' + (x.s === curS ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + x.s + '">الموسم ' + x.s + " (" + x.eps.length + ")</a>";
+        return '<a class="chip ' + (x.s === curS ? "on" : "") + '" href="#/watch/' + encodeURIComponent(it.id) + "?s=" + x.s + '">الموسم ' + x.s + " (" + x.eps.length + ")</a>";
       }).join("") + "</div>";
       h += '<div class="ep-grid">' + season2.eps.map(function (e) {
-        return '<a class="ep-item ' + ((e.k != null ? e.k : e.n) === wantE ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + curS + "&e=" + (e.k != null ? e.k : e.n) + '">' +
+        return '<a class="ep-item ' + ((e.k != null ? e.k : e.n) === wantE ? "on" : "") + '" href="#/watch/' + encodeURIComponent(it.id) + "?s=" + curS + "&e=" + (e.k != null ? e.k : e.n) + '">' +
           '<span class="ep-n">' + e.n + "</span><span class=\"ep-t\">" + esc(e.t || ("الحلقة " + e.n)) + "</span></a>";
       }).join("") + "</div>";
     }
@@ -964,14 +962,11 @@
     if (key === "sport") return { title: "رياضة", chs: channelsOf("sport"), items: [] };
     return null;
   }
-  var SECCOUNT = { "arabic-films": "arabicFilms", "foreign-films": "foreignFilms", "series": "series", "series-ar": "seriesAr", "series-foreign": "seriesForeign", "picks": "picks", "docs": "docs" };
   function sectionCount(key) {
     var d = sectionData(key); return d ? d.chs.length + d.items.length : 0;
   }
   function viewSections() {
-    if (!DATA.series && SECSTATE.series !== "loading" && SECSTATE.series !== "done") needSection("series", function () { render(); });
-    if (!DATA.modern && SECSTATE.modern !== "loading" && SECSTATE.modern !== "done") needSection("modern", function () { render(); });
-    if (!DATA.films && SECSTATE.classic !== "loading" && SECSTATE.classic !== "done") needSection("classic", function () { render(); });
+    ensureCatalog(CATALOGS, render);
     var h = '<div class="page-head"><h1>الأقسام</h1><div class="sub"><span>كل قسم لوحده</span></div></div>';
     var shown = SECTIONS.filter(function (x) {
       if (x[0] === "series-foreign") return seriesOf("foreign").length > 0;
@@ -991,8 +986,8 @@
   function viewSection(key) {
     var needs = sectionNeeds(key), missing = needs.filter(function (k) { return !DATA[secField(k)]; });
     if (missing.length) {
-      missing.forEach(function (k) { needSection(k, function () { render(); }); });
-      return '<div class="page-head"><h1>' + esc((SECTIONS.filter(function (x) { return x[0] === key; })[0] || [0, "القسم"])[1]) + '</h1></div><div class="note" style="margin:16px">بيحمّل القسم…</div>';
+      ensureCatalog(needs, render);
+      return '<div class="page-head"><h1>' + esc((SECTIONS.filter(function (x) { return x[0] === key; })[0] || [0, "القسم"])[1]) + '</h1></div>' + catalogNote(catalogFailed(needs));
     }
     var d = sectionData(key);
     if (!d) return notFound();
@@ -1019,7 +1014,7 @@
         '<p>' + (key === "arabic-films"
           ? "مفيش فيلم عربي متاح من مصدر رسمي في القسم ده دلوقتي."
           : "مفيش محتوى متاح في القسم ده حاليًا.") + "</p>" +
-        '<a class="btn btn-solid" href="#/foreign-films">شوف الأفلام الأجنبية</a></div>';
+        '<a class="btn btn-solid" href="#/section/foreign-films">شوف الأفلام الأجنبية</a></div>';
     }
     return h;
   }
@@ -1149,7 +1144,8 @@
     var rows = recvList().filter(function (r) { return r.bq === key && r.cid; });
     var h = '<div class="page-head"><h1>' + esc(BQLABEL[key]) + '</h1><div class="sub"><span>' + plural(rows.length, 'قناة شغالة', 'قناتان شغالتان', 'قنوات شغالة', 'قناة شغالة');
     if (!rows.length) return h + '<div class="note" style="margin-top:14px">مفيش قناة شغالة في الباقة دي دلوقتي. جرّب باقة تانية من صفحة القنوات.</div>';
-    if (key === "movies") h += '<a class="guide-card" href="#/films"><span class="gc-ico">' + ico("films") + '</span><span class="gc-txt"><b>مكتبة الأفلام</b><span>' + ALLITEMS().length + ' فيلم ومسلسل بيتفرجوا جوه التطبيق</span></span><span class="gc-arrow">‹</span></a>';
+    if (key === "movies") ensureCatalog(CATALOGS, render);
+    if (key === "movies") h += '<a class="guide-card" href="#/films"><span class="gc-ico">' + ico("films") + '</span><span class="gc-txt"><b>مكتبة الأفلام</b><span>' + displayedTitleCount() + '</span></span><span class="gc-arrow">‹</span></a>';
     h += '<div class="r-list" style="margin-top:12px">' + rows.map(rcvRow).join("") + "</div>";
     return h;
   }
@@ -1160,7 +1156,7 @@
       }).join("") + '</div></div>' + (extra || "");
   }
   function viewSettings() {
-    var c = COUNTS;
+    ensureCatalog(CATALOGS, render);
     var h = '<div class="page-head"><h1>الإعدادات</h1><div class="sub"><span>كل خيار هنا بيشتغل فعلًا وبيفضل محفوظ</span></div></div>';
     h += '<div class="set-group"><h2>المشاهدة</h2>' +
       optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
@@ -1183,7 +1179,7 @@
       '</div>';
     h += '<div class="set-group"><h2>عن التطبيق</h2><div class="set-about">' +
       '<div><span>الإصدار</span><b>v' + (window.__VER || "71") + '</b></div>' +
-      '<div><span>المكتبة</span><b>' + ALLITEMS().length + ' عنوان معروض · ' + CHANNELS.length + ' قناة</b></div>' +
+      '<div><span>المكتبة</span><b>' + displayedTitleCount() + ' · ' + CHANNELS.length + ' قناة</b></div>' +
       '<div><span>القنوات</span><b>' + (CHANNELS.length) + ' قناة · ' + (LIVECH.length) + ' قناة بث مستمر</b></div>' +
       '<div><span>المصادر</span><b>قنوات رسمية وأرشيف الإنترنت</b></div>' +
       '</div></div>';
@@ -1223,6 +1219,10 @@
     };
   }
   function viewSaved() {
+    if (saved.length && !catalogReady()) {
+      ensureCatalog(CATALOGS, render);
+      return '<div class="page-head"><h1>شوف بعدين</h1></div>' + catalogNote(catalogFailed());
+    }
     var items = saved.map(itemById).filter(Boolean);
     var h = '<div class="page-head"><h1>شوف بعدين</h1><div class="sub"><span>' + items.length + " عنصر محفوظ على جهازك</span></div></div>";
     if (!items.length) {
@@ -1233,21 +1233,28 @@
   }
 
   function lastUpdTxt() {
-    var t = [DATA.liveCheckedAt, DATA.geoCheckedAt].filter(Boolean).sort().pop() || "";
-    return t ? t.replace("T", " ").slice(0, 16) : "—";
+    return cairoTime(Math.max.apply(null, [DATA.liveCheckedAt, DATA.geoCheckedAt].map(Date.parse).filter(Number.isFinite)));
+  }
+  function cairoTime(t) {
+    if (!Number.isFinite(t)) return "—";
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t)).replace(',', '') + ' بتوقيت القاهرة';
   }
   function viewStatus() {
     var vc = CHANNELS.length;
-    var vl = CHANNELS.filter(function (c) { return c.live; }).length;
-    var q = Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)));
+    ensureCatalog(CATALOGS, render);
+    var vl = CHANNELS.filter(function (c) { return !c.recorded; }).length;
+    var blocked = catalogReady() ? dedupe(["arabic","modern","films","series","picks","subtitled","officialDocs","officialFilms","officialTv"].flatMap(function (k) { return DATA[k] || []; }).filter(function (x) { return x.kind === "film" && x.geo === "blocked"; })).length : null;
+    var held = catalogReady() ? dedupe(CATALOGS.map(secField).concat(["arabic","picks","subtitled","officialDocs","officialFilms","officialTv"]).flatMap(function (k) { return DATA[k] || []; }).filter(function (x) { return ["pending", "unverified"].indexOf(x.geo) !== -1; })).length : null;
     var fu = (window.FREQ && FREQ.updated) ? FREQ.updated : "—";
     var fs = (window.FREQ && FREQ.src) ? FREQ.src : "";
     var rows = [
-      ["آخر فحص للقنوات", DATA.liveCheckedAt ? DATA.liveCheckedAt.replace("T", " ").slice(0, 16) : "—"],
+      ["آخر فحص للقنوات", cairoTime(Date.parse(DATA.liveCheckedAt))],
       ["آخر تحديث لجدول الترددات", fu + (fs ? " · " + fs : "")],
-      ["قنوات معروضة", arD(vc) + " · مسجّلة كبث مباشر: " + arD(vl)],
-      ["كل العناوين المعروضة", arD(ALLITEMS().length)],
-      ["في قائمة الفحص (مش معروض)", arD(q)],
+      ["قنوات معروضة", arD(vc) + " · مباشر: " + arD(vl) + " · مسجّلة: " + arD(vc - vl)],
+      ["كل العناوين المعروضة", catalogReady() ? arD(ALLITEMS().length) : (catalogFailed() ? "غير متاح" : "بيتحسب…")],
+      ["أفلام غير متاحة في مصر", blocked === null ? "—" : arD(blocked)],
+      ["عناوين لسه تحت المراجعة", held === null ? "—" : arD(held)],
+      ["قنوات مش معروضة", arD(ALLCH.length - vc)],
       ["نسخة الموقع", arD(String(VER))]
     ];
     var h = '<div class="page-head"><h1>حالة المنصة</h1><div class="sub"><span>الأرقام دي بتتحدث لوحدها من غير تدخل</span></div></div>' +
@@ -1267,8 +1274,13 @@
     var q = {};
     var parts = raw.split("?");
     var path = parts[0];
-    if (parts[1]) parts[1].split("&").forEach(function (kv) { var a = kv.split("="); q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ""); });
-    return { seg: path.split("/").filter(Boolean), q: q };
+    function decode(v) { try { return decodeURIComponent(v); } catch (e) { return v; } }
+    if (parts[1]) parts[1].split("&").forEach(function (kv) {
+      var a = kv.split("="); q[decode(a[0])] = decode(a[1] || "");
+    });
+    var seg = path.split("/").filter(Boolean).map(decode);
+    if (seg[0] === "watch" && seg.length > 2) seg = [seg[0], seg.slice(1).join("/")];
+    return { seg: seg, q: q };
   }
   function miniBar() {
     var m = document.getElementById("miniP");
@@ -1338,6 +1350,8 @@
   }
   function render() {
     var r = parseHash(), seg = r.seg, h;
+    if (filmObserver) { filmObserver.disconnect(); filmObserver = null; }
+    if (lastFilmRoute !== location.hash) { lastFilmRoute = location.hash; filmShown = 30; }
     if (seg[0] !== "channel") {
       var st0 = document.querySelector(".pl-stage");
       var fr0 = st0 && st0.querySelector("iframe");
@@ -1545,13 +1559,18 @@
       watchPlayer(".player-wrap", vid, itemId || vid);
     };
   }
+  var lastFilmRoute = "", filmObserver = null;
+  function showMoreFilms() {
+    var y = window.scrollY;
+    filmShown += 30; render(); window.scrollTo(0, y);
+  }
   function bindInfinite() {
     var btn = document.getElementById("filmMore");
     if (!btn) return;
     var sentinel = btn.parentNode;
     if (!("IntersectionObserver" in window)) return;
-    var io = new IntersectionObserver(function (es) {
-      if (es[0].isIntersecting) { io.disconnect(); filmShown += 30; render(); }
+    var io = filmObserver = new IntersectionObserver(function (es) {
+      if (es[0].isIntersecting && sentinel.isConnected) showMoreFilms();
     }, { rootMargin: "600px" });
     io.observe(sentinel);
   }
@@ -1584,7 +1603,7 @@
       }, true);
     }
     var fm = document.getElementById("filmMore");
-    if (fm) fm.onclick = function () { filmShown += 30; render(); };
+    if (fm) fm.onclick = showMoreFilms;
     var am = document.getElementById("archMore");
     if (am) am.onclick = function () { archShown += 30; render(); };
     var kp = document.getElementById("keypad"), rcvIn = document.getElementById("rcvInput");
@@ -1675,13 +1694,11 @@
   function openSearch() {
     overlay.hidden = false;
     if (!ARCHIVE) loadArchive(function () { if (!overlay.hidden) paintResults(input.value || ""); });
-    ["modern", "classic", "series"].forEach(function (k) {
-      if (!DATA[secField(k)]) needSection(k, function () { if (!overlay.hidden) paintResults(input.value || ""); });
-    });
+    ensureCatalog(CATALOGS, repaintSearch);
     setTimeout(function () { input.focus(); }, 60);
     paintResults("");
   }
-  function closeSearch() { overlay.hidden = true; input.value = ""; }
+  function repaintSearch() { if (!overlay.hidden) paintResults(input.value || ""); }
   function paintResults(q) {
     q = (q || "").trim();
     if (/^[0-9]{1,4}$/.test(q) && q.length >= 1) {
@@ -1702,7 +1719,7 @@
       if (!fq) fh = '<div class="sr-hint">اكتب اسم القناة بعد كلمة «تردد».</div>';
       else {
         var fcard = function (name, f) {
-          var match = ALLCH.filter(function (c) { return normAr(c.name) === normAr(name); })[0];
+          var match = CHANNELS.find(function (c) { return normAr(c.name) === normAr(name); });
           var open = match ? '<a class="sr-item" href="#/channel/' + match.id + '">' : '<div class="sr-item">';
           var close = match ? "</a>" : "</div>";
           return open + '<div><div class="sr-t">' + esc(name) + '</div>' +
@@ -1759,21 +1776,22 @@
       return '<a class="sr-item" href="#/channel/' + c.id + '">' + logo(c) + '<div><div class="sr-t">' + esc(c.name) + '</div><div class="sr-s">' + esc(c.catName) + " · مباشر</div></div></a>";
     }).join("") + "</div>";
     if (its.length) h += '<div class="sr-group"><h4>' + (q ? "أفلام ومسلسلات" : "مقترح") + "</h4>" + its.map(function (i) {
-      return '<a class="sr-item" href="#/watch/' + i.id + '"><div class="sr-thumb" style="background-image:url(\'' + i.poster + '\')"></div><div><div class="sr-t">' + esc(i.ar) + '</div><div class="sr-s">' + esc(i.year) + " · " + esc(i.genre) + "</div></div></a>";
+      return '<a class="sr-item" href="#/watch/' + encodeURIComponent(i.id) + '"><div class="sr-thumb" style="background-image:url(\'' + i.poster + '\')"></div><div><div class="sr-t">' + esc(i.ar) + '</div><div class="sr-s">' + esc(i.year) + " · " + esc(i.genre) + "</div></div></a>";
     }).join("") + "</div>";
     if (eps.length) h += '<div class="sr-group"><h4>حلقات</h4>' + eps.map(function (x) {
-      return '<a class="sr-item" href="#/watch/' + x.se.id + '?s=' + x.s + '&e=' + x.e.n + '"><div class="sr-thumb" style="background-image:url(\'' + x.se.poster + '\')"></div><div><div class="sr-t">' + esc(x.se.ar) + ' — الحلقة ' + x.e.n + '</div><div class="sr-s">الموسم ' + x.s + "</div></div></a>";
+      return '<a class="sr-item" href="#/watch/' + encodeURIComponent(x.se.id) + '?s=' + x.s + '&e=' + (x.e.k != null ? x.e.k : x.e.n) + '"><div class="sr-thumb" style="background-image:url(\'' + x.se.poster + '\')"></div><div><div class="sr-t">' + esc(x.se.ar) + ' — الحلقة ' + x.e.n + '</div><div class="sr-s">الموسم ' + x.s + "</div></div></a>";
     }).join("") + "</div>";
     if (arc.length) h += '<div class="sr-group"><h4>من الأرشيف</h4>' + arc.map(function (x) {
       var it = archItem(x.idx);
       return '<a class="sr-item" href="#/a/' + x.idx + '"><div class="sr-thumb" style="background-image:url(\'' + (it.yt ? "https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg" : "icons/icon-192.png") + '\')"></div><div><div class="sr-t">' + esc(it.title) + '</div><div class="sr-s">' + esc(it.year || "أرشيف") + "</div></div></a>";
     }).join("") + "</div>";
+    if (!h && (!catalogReady() || archLoading)) h = catalogNote(catalogFailed());
     if (!h) h = '<div class="empty"><div class="em-ico">' + ico("search") + '</div><h3>مفيش نتايج</h3><p>جرّب كلمة تانية.</p></div>';
     results.innerHTML = h;
-    results.querySelectorAll("a").forEach(function (a) { a.onclick = function () { setTimeout(closeSearch, 30); }; });
   }
 
   function closeSearch() { overlay.hidden = true; input.value = ""; }
+  results.addEventListener("click", function (e) { if (e.target.closest("a")) closeSearch(); });
 
   /* ---------------- boot ---------------- */
   var backBtn = document.getElementById("backBtn");
