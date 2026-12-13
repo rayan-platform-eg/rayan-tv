@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "240";
+  var VER = "241";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -291,8 +291,7 @@
           '<span class="sb-name">' + esc(x[0]) + '</span>' +
           '<span class="sb-n">' + esc(x[1]) + '</span></a>';
       }).join("") + "</div>" +
-      '<div class="live-count">شغال دلوقتي: ' + arD(ALLITEMS().length + CHANNELS.length) +
-        + "</div>" +
+      '<div class="live-count">شغال دلوقتي: ' + arD(ALLITEMS().length + CHANNELS.length) + " عنوان وقناة</div>" +
       '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
     /* 2) كمّل من حيث وقفت */
     var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
