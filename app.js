@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "249";
+  var VER = "250";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -242,7 +242,7 @@
       : it.kind === "pick" ? (it.picknote || "حلقة مختارة")
       : ((it.noYear ? "" : it.year) + (it.dur ? (it.noYear ? "" : " · ") + fmtDur(it.dur) : ""));
     var sec = it.sec ? "?s=" + it.sec : "";
-    return '<a class="p-card" href="#/watch/' + it.id + sec + '">' +
+    return '<a class="p-card" href="#/watch/' + encodeURIComponent(it.id) + sec + '">' +
       '<div class="poster" data-bg="url(\'' + smallPoster(it.poster) + '\')"></div>' +
       (it.seasons ? "" : '<span class="p-badge">' + (it.subtitled ? "مترجم" : it.kind === "pick" ? "حلقة" : esc(it.genre)) + "</span>") +
       '<div class="p-body"><div class="' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "p-title" : "p-title p-title-en") + '"' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "" : ' dir="ltr" lang="en"') + '>' + esc(it.ar) + '</div>' +
@@ -253,7 +253,7 @@
   }
   function filmCard(it) {
     var p = getProgress(it.id);
-    return '<a class="f-card" href="#/watch/' + it.id + '">' +
+    return '<a class="f-card" href="#/watch/' + encodeURIComponent(it.id) + '">' +
       '<div class="poster" style="background-image:url(\'' + it.poster + '\')"></div>' +
       '<div class="f-body"><h3>' + esc(it.ar) + "</h3>" +
       '<div class="f-sub"><span>' + esc(it.year) + "</span><span>·</span><span>" + esc(it.genre) + "</span>" +
@@ -313,7 +313,7 @@
       h += '<div class="resume-head"><h2>كمّل من حيث وقفت</h2><a href="#/saved">الكل</a></div>';
       h += '<div class="row resume-row stagger">' + watching0.map(function (x) {
         var it = x.it, pct = Math.min(100, Math.round(x.p.t / (x.p.d || 1) * 100));
-        return '<a class="r-card" href="#/watch/' + it.id + (it.sec ? "?s=" + it.sec : "") + '">' +
+        return '<a class="r-card" href="#/watch/' + encodeURIComponent(it.id) + (it.sec ? "?s=" + it.sec : "") + '">' +
           '<span class="r-thumb" data-bg="url(\'' + smallPoster(it.poster) + '\')"></span>' +
           '<span class="r-bar"><i style="width:' + pct + '%"></i></span>' +
           '<span class="r-t">' + esc(it.ar) + '</span>' +
@@ -605,6 +605,8 @@
       epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
       if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); yt = true; }
     }
+    // Use the existing browser-compatible derivative of the same Archive.org item.
+    if (it.id === "ar-dananir.1940" && /\.avi$/i.test(playUrl || "")) playUrl = playUrl.replace(/\.avi$/i, ".mp4");
     var tapPoster = it.poster || ("https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg");
     var nextEp = null;
     if (seasons) {
@@ -618,7 +620,7 @@
       }
     }
     var h = yt
-      ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + it.id + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
+      ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + encodeURIComponent(it.id) + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
       : '<div class="player-wrap fade-in"><video id="player" controls playsinline preload="metadata" poster="' + it.poster + '">' +
         '<source src="' + playUrl + '" type="video/mp4"></video></div>';
     h += '<div class="page-head"><h1>' + esc(it.ar) + "</h1>" +
@@ -635,10 +637,10 @@
       var season2 = seasons.filter(function (x) { return x.s === curS; })[0] || seasons[0];
       h += '<div class="ep-head"><h2>الحلقات</h2><span class="pill">' + epTitle + "</span></div>";
       h += '<div class="chips ep-seasons">' + seasons.map(function (x) {
-        return '<a class="chip ' + (x.s === curS ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + x.s + '">الموسم ' + x.s + " (" + x.eps.length + ")</a>";
+        return '<a class="chip ' + (x.s === curS ? "on" : "") + '" href="#/watch/' + encodeURIComponent(it.id) + "?s=" + x.s + '">الموسم ' + x.s + " (" + x.eps.length + ")</a>";
       }).join("") + "</div>";
       h += '<div class="ep-grid">' + season2.eps.map(function (e) {
-        return '<a class="ep-item ' + ((e.k != null ? e.k : e.n) === wantE ? "on" : "") + '" href="#/watch/' + it.id + "?s=" + curS + "&e=" + (e.k != null ? e.k : e.n) + '">' +
+        return '<a class="ep-item ' + ((e.k != null ? e.k : e.n) === wantE ? "on" : "") + '" href="#/watch/' + encodeURIComponent(it.id) + "?s=" + curS + "&e=" + (e.k != null ? e.k : e.n) + '">' +
           '<span class="ep-n">' + e.n + "</span><span class=\"ep-t\">" + esc(e.t || ("الحلقة " + e.n)) + "</span></a>";
       }).join("") + "</div>";
     }
@@ -1272,8 +1274,13 @@
     var q = {};
     var parts = raw.split("?");
     var path = parts[0];
-    if (parts[1]) parts[1].split("&").forEach(function (kv) { var a = kv.split("="); q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ""); });
-    return { seg: path.split("/").filter(Boolean), q: q };
+    function decode(v) { try { return decodeURIComponent(v); } catch (e) { return v; } }
+    if (parts[1]) parts[1].split("&").forEach(function (kv) {
+      var a = kv.split("="); q[decode(a[0])] = decode(a[1] || "");
+    });
+    var seg = path.split("/").filter(Boolean).map(decode);
+    if (seg[0] === "watch" && seg.length > 2) seg = [seg[0], seg.slice(1).join("/")];
+    return { seg: seg, q: q };
   }
   function miniBar() {
     var m = document.getElementById("miniP");
@@ -1769,10 +1776,10 @@
       return '<a class="sr-item" href="#/channel/' + c.id + '">' + logo(c) + '<div><div class="sr-t">' + esc(c.name) + '</div><div class="sr-s">' + esc(c.catName) + " · مباشر</div></div></a>";
     }).join("") + "</div>";
     if (its.length) h += '<div class="sr-group"><h4>' + (q ? "أفلام ومسلسلات" : "مقترح") + "</h4>" + its.map(function (i) {
-      return '<a class="sr-item" href="#/watch/' + i.id + '"><div class="sr-thumb" style="background-image:url(\'' + i.poster + '\')"></div><div><div class="sr-t">' + esc(i.ar) + '</div><div class="sr-s">' + esc(i.year) + " · " + esc(i.genre) + "</div></div></a>";
+      return '<a class="sr-item" href="#/watch/' + encodeURIComponent(i.id) + '"><div class="sr-thumb" style="background-image:url(\'' + i.poster + '\')"></div><div><div class="sr-t">' + esc(i.ar) + '</div><div class="sr-s">' + esc(i.year) + " · " + esc(i.genre) + "</div></div></a>";
     }).join("") + "</div>";
     if (eps.length) h += '<div class="sr-group"><h4>حلقات</h4>' + eps.map(function (x) {
-      return '<a class="sr-item" href="#/watch/' + x.se.id + '?s=' + x.s + '&e=' + (x.e.k != null ? x.e.k : x.e.n) + '"><div class="sr-thumb" style="background-image:url(\'' + x.se.poster + '\')"></div><div><div class="sr-t">' + esc(x.se.ar) + ' — الحلقة ' + x.e.n + '</div><div class="sr-s">الموسم ' + x.s + "</div></div></a>";
+      return '<a class="sr-item" href="#/watch/' + encodeURIComponent(x.se.id) + '?s=' + x.s + '&e=' + (x.e.k != null ? x.e.k : x.e.n) + '"><div class="sr-thumb" style="background-image:url(\'' + x.se.poster + '\')"></div><div><div class="sr-t">' + esc(x.se.ar) + ' — الحلقة ' + x.e.n + '</div><div class="sr-s">الموسم ' + x.s + "</div></div></a>";
     }).join("") + "</div>";
     if (arc.length) h += '<div class="sr-group"><h4>من الأرشيف</h4>' + arc.map(function (x) {
       var it = archItem(x.idx);
