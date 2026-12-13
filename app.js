@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "228";
+  var VER = "229";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -278,6 +278,10 @@
       if (need.length && !need.some(function (k) { return SECSTATE[k] === "loading"; })) {
         need.forEach(function (k) { needSection(k, function () { if (!parseHash().seg.length) render(); }); });
       }
+    }
+    /* series counts on the home cards need the series file loaded; load it once */
+    if (!DATA.series && SECSTATE.series !== "loading" && SECSTATE.series !== "done") {
+      needSection("series", function () { if (!parseHash().seg.length) render(); });
     }
     /* 1) أيقونات الأقسام — أول حاجة يشوفها */
     h += '<section class="sec-home"><div class="section-head"><h2>الأقسام</h2></div>' +
