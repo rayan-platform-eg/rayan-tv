@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "237";
+  var VER = "238";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -292,7 +292,7 @@
           '<span class="sb-n">' + esc(x[1]) + '</span></a>';
       }).join("") + "</div>" +
       '<div class="live-count">شغال دلوقتي: ' + arD(ALLITEMS().length + CHANNELS.length) +
-        ' · لسه بيتفحص: ' + arD(Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)))) + "</div>" +
+        + "</div>" +
       '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
     /* 2) كمّل من حيث وقفت */
     var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
@@ -452,6 +452,18 @@
       paintFs();
     }
   }
+  function seasonLabel(it, fallback) {
+    var name = (it && (it.ar || it.en)) || "";
+    var words = { "الأول": 1, "الاول": 1, "الثاني": 2, "الثالث": 3, "الرابع": 4, "الخامس": 5,
+                  "السادس": 6, "السابع": 7, "الثامن": 8, "التاسع": 9, "العاشر": 10 };
+    var m = name.match(/الموسم\s+([^\s،·]+)/);
+    if (m) {
+      var w = m[1];
+      if (words[w]) return words[w];
+      if (/^\d+$/.test(w)) return w;
+    }
+    return fallback;
+  }
   function nextChannelId(id) {
     if (!GUIDE) {
       var list = CHANNELS;
@@ -557,7 +569,7 @@
       var epObj = season.eps.filter(function (e) { return (e.k != null ? e.k : e.n) === wantE; })[0] || season.eps[0];
       curE = epObj.n; playUrl = epObj.url;
       var eT = (epObj.t || "").trim();
-      epTitle = "الموسم " + curS + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
+      epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
       if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); yt = true; }
     }
     var tapPoster = it.poster || ("https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg");
@@ -1128,7 +1140,7 @@
       '</div>';
     h += '<div class="set-group"><h2>عن التطبيق</h2><div class="set-about">' +
       '<div><span>الإصدار</span><b>v' + (window.__VER || "71") + '</b></div>' +
-      '<div><span>المكتبة</span><b>' + ((c.arabicFilms || 0) + (c.foreignFilms || 0)) + ' فيلم · ' + (c.series || 0) + ' مسلسل · ' + (c.episodes || 0) + ' حلقة</b></div>' +
+      '<div><span>المكتبة</span><b>' + ALLITEMS().length + ' عنوان معروض · ' + CHANNELS.length + ' قناة</b></div>' +
       '<div><span>القنوات</span><b>' + (CHANNELS.length) + ' قناة · ' + (LIVECH.length) + ' قناة بث مستمر</b></div>' +
       '<div><span>المصادر</span><b>قنوات رسمية وأرشيف الإنترنت</b></div>' +
       '</div></div>';
@@ -1152,6 +1164,7 @@
     });
     var cc = document.getElementById("clearCache");
     if (cc) cc.onclick = function () {
+      if (!window.confirm("هيمسح نسخة الموقع المحفوظة على جهازك. تكمل؟")) return;
       beep(520);
       if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(function () {
         toast("الكاش اتمسح — اقفل وافتح التطبيق");
@@ -1159,6 +1172,7 @@
     };
     var cw = document.getElementById("clearWatch");
     if (cw) cw.onclick = function () {
+      if (!window.confirm("هيمسح سجل المشاهدة و«شوف بعدين» من جهازك. تكمل؟")) return;
       beep(520);
       saved.length = 0; write("saved", []); progress = {}; write("progress", {});
       toast("سجل المشاهدة اتمسح");
@@ -1180,16 +1194,16 @@
     return t ? t.replace("T", " ").slice(0, 16) : "—";
   }
   function viewStatus() {
-    var vc = CHANNELS.filter(function (c) { return c.geo === "verified"; }).length;
-    var vl = CHANNELS.filter(function (c) { return c.geo === "verified" && c.live; }).length;
+    var vc = CHANNELS.length;
+    var vl = CHANNELS.filter(function (c) { return c.live; }).length;
     var q = Math.max(0, ((COUNTS.allItems || COUNTS.total || 0) - (COUNTS.verifiedItems || 0)) + ((COUNTS.allChannels || 0) - (COUNTS.verifiedChannels || 0)));
     var fu = (window.FREQ && FREQ.updated) ? FREQ.updated : "—";
     var fs = (window.FREQ && FREQ.src) ? FREQ.src : "";
     var rows = [
       ["آخر فحص للقنوات", DATA.liveCheckedAt ? DATA.liveCheckedAt.replace("T", " ").slice(0, 16) : "—"],
       ["آخر تحديث لجدول الترددات", fu + (fs ? " · " + fs : "")],
-      ["قنوات متحققة", arD(vc) + " · شغالة دلوقتي: " + arD(vl)],
-      ["أفلام ومسلسلات متحققة", arD(ALLITEMS().length)],
+      ["قنوات معروضة", arD(vc) + " · مسجّلة كبث مباشر: " + arD(vl)],
+      ["كل العناوين المعروضة", arD(ALLITEMS().length)],
       ["في قائمة الفحص (مش معروض)", arD(q)],
       ["نسخة الموقع", arD(String(VER))]
     ];
@@ -1692,7 +1706,7 @@
       }
     }
     var arc = [];
-    if (false && q && ARCHIVE) {
+    if (q && ARCHIVE) {
       for (var ai = 0; ai < ARCHIVE.length && arc.length < 6; ai++) {
         if (hit(ARCHIVE[ai][0])) arc.push({ idx: ai, a: ARCHIVE[ai] });
       }
