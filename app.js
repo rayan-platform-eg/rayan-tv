@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "245";
+  var VER = "246";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -558,7 +558,28 @@
     return h;
   }
 
+  var BLOCKEDMAP = null;
+  function blockedItem(id) {
+    if (!BLOCKEDMAP) {
+      BLOCKEDMAP = {};
+      ["arabic", "modern", "films", "series", "picks", "subtitled", "officialDocs", "officialFilms", "officialTv"].forEach(function (k) {
+        (DATA[k] || []).forEach(function (x) { if (x && x.geo === "blocked") BLOCKEDMAP[x.id] = x; });
+      });
+    }
+    return BLOCKEDMAP[id] || null;
+  }
+  function viewBlocked(b) {
+    return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span>' +
+      '<h2>الفيلم مش متاح في مصر حاليًا</h2>' +
+      '<p>' + esc(b.ar) + (b.year ? " · " + esc(b.year) : "") + '</p>' +
+      '<p style="margin-top:8px">' + esc(b.blockedReason || "بنحاول نجيب نسخة قانونية شغالة من صاحب الحق، وبنراجعها قبل ما تنزل.") + '</p>' +
+      '<div class="pl-off-btns"><a class="btn btn-solid" href="#/films">رجّعني للمكتبة</a></div></div>';
+  }
   function viewItem(id) {
+    if (!itemById(id)) {
+      var b = blockedItem(id);
+      if (b) return viewBlocked(b);
+    }
     var it = itemById(id);
     if (!it) {
       var q0 = parseHash().q || {}, wantSec = q0.s || "";
