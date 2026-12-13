@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "236";
+  var VER = "237";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
@@ -408,7 +408,6 @@
         '<a class="pl-btn" href="#/channels">القنوات</a>' +
         '<a class="pl-btn" href="#/guide">الدليل</a>' +
         '<button class="pl-btn" id="copyCh">مشاركة</button>' +
-        '<a class="pl-btn" href="#/saved">مفضلة</a>' +
       '</div>';
     var others = CHANNELS.filter(function (c) { return c.cat === ch.cat && c.id !== ch.id; })
       .sort(function (a, b) { return (a.num || 0) - (b.num || 0); }).slice(0, 12);
@@ -454,13 +453,23 @@
     }
   }
   function nextChannelId(id) {
-    if (!GUIDE) return "";
+    if (!GUIDE) {
+      var list = CHANNELS;
+      if (!list.length) return "";
+      for (var j = 0; j < list.length; j++) if (list[j].id === id) return list[(j + 1) % list.length].id;
+      return list[0].id;
+    }
     var rows = recvList().filter(function (r) { return r.cid; });
     for (var i = 0; i < rows.length; i++) if (rows[i].cid === id) return rows[(i + 1) % rows.length].cid;
     return rows.length ? rows[0].cid : "";
   }
   function prevChannelId(id) {
-    if (!GUIDE) return "";
+    if (!GUIDE) {
+      var list = CHANNELS;
+      if (!list.length) return "";
+      for (var j = 0; j < list.length; j++) if (list[j].id === id) return list[(j - 1 + list.length) % list.length].id;
+      return list[list.length - 1].id;
+    }
     var rows = recvList().filter(function (r) { return r.cid; });
     for (var i = 0; i < rows.length; i++) if (rows[i].cid === id) return rows[(i - 1 + rows.length) % rows.length].cid;
     return rows.length ? rows[rows.length - 1].cid : "";
@@ -591,8 +600,8 @@
     if (it.ep) h += '<div class="desc">' + esc(it.ep) + "</div>";
     h += '<div class="desc">' + esc(it.desc) + "</div>";
     h += yt
-      ? '<div class="note">المصدر: <a href="' + it.src + '" target="_blank" rel="noopener">' + esc(it.srcName || "قناة رسمية") + '</a> على يوتيوب. البث من المصدر الرسمي مباشرة.</div>'
-      : '<div class="note">المصدر: <a href="' + it.src + '" target="_blank" rel="noopener">أرشيف الإنترنت</a>. الملف بيتشغّل من سيرفرات الأرشيف مباشرة.</div>';
+      ? '<div class="note">المصدر: <a href="' + (/^https?:/.test(it.src || "") ? it.src : (it.url || it.embed || "https://archive.org")) + '" target="_blank" rel="noopener">' + esc(it.srcName || "قناة رسمية") + '</a> على يوتيوب. البث من المصدر الرسمي مباشرة.</div>'
+      : '<div class="note">المصدر: <a href="' + (/^https?:/.test(it.src || "") ? it.src : (it.url || it.embed || "https://archive.org")) + '" target="_blank" rel="noopener">أرشيف الإنترنت</a>. الملف بيتشغّل من سيرفرات الأرشيف مباشرة.</div>';
     var more = ALLITEMS().filter(function (x) { return x.id !== it.id && x.kind === it.kind; }).slice(0, 10);
     if (more.length) h += row("زي كده", more.map(posterCard).join(""), "#/films");
     return h;
@@ -1636,9 +1645,12 @@
       if (!fq) fh = '<div class="sr-hint">اكتب اسم القناة بعد كلمة «تردد».</div>';
       else {
         var fcard = function (name, f) {
-          return '<div class="sr-item"><div><div class="sr-t">' + esc(name) + '</div>' +
+          var match = ALLCH.filter(function (c) { return normAr(c.name) === normAr(name); })[0];
+          var open = match ? '<a class="sr-item" href="#/channel/' + match.id + '">' : '<div class="sr-item">';
+          var close = match ? "</a>" : "</div>";
+          return open + '<div><div class="sr-t">' + esc(name) + '</div>' +
             '<div class="sr-s">التردد ' + f.f + ' · ' + (f.p || "") + ' · ' + (f.s || "") + ' · FEC ' + (f.e || "") + '</div>' +
-            '<div class="sr-s">آخر تحديث: ' + FREQ.updated + ' · ' + FREQ.src + '</div></div></div>';
+            '<div class="sr-s">آخر تحديث: ' + FREQ.updated + ' · ' + FREQ.src + '</div></div>' + close;
         };
         var nfq = normAr(fq);
         var mine = ALLCH.filter(function (c) { return normAr(c.name).indexOf(nfq) > -1 && FREQ.ours[c.id]; });
@@ -1770,6 +1782,13 @@
   });
   window.addEventListener("hashchange", render);
 
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("#copyCh") : null;
+    if (!t) return;
+    var url = location.href;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { toast("الرابط اتنسخ"); }, function () { toast(url); });
+    else toast(url);
+  });
   var deferredPrompt = null;
   var installBtn = document.getElementById("installBtn");
   window.addEventListener("beforeinstallprompt", function (e) {
