@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "243";
+  var VER = "244";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -269,7 +269,8 @@
       var itN = d.items ? d.items.length : (SECCOUNT[k] ? (COUNTS[SECCOUNT[k]] || 0) : 0);
       if (itN) parts.push(itTxt(itN));
       if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
-      if (!parts.length) parts.push("قريبًا");
+      // an empty section is not shown at all: no "قريبًا" cards on the home page
+      if (!parts.length) return;
       out.push([meta[1], parts.join(" · "), "#/section/" + k, meta[3], meta[5]]);
     });
     return out;
@@ -367,7 +368,11 @@
     var list = CHANNELS.filter(function (c) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); });
     var listAll = ALLCH.filter(function (c) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); });
     var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, 'قناة', 'قناتان', 'قنوات', 'قناة') + ' بتبثّ دلوقتي من ' + arD(listAll.length) + (listAll.length > list.length ? " · الباقي بيظهر أول ما يبدأ بثّه" : "");
-    h += '<div class="chips" style="margin-top:12px">' + CATS.map(function (c) {
+    h += '<div class="chips" style="margin-top:12px">' + CATS.filter(function (c) {
+      if (c[0] === "all") return true;
+      if (c[0] === "eg") return ALLCH.some(function (x) { return x.eg; });
+      return ALLCH.some(function (x) { return x.cat === c[0]; });
+    }).map(function (c) {
       return '<a class="chip ' + (c[0] === cat ? "on" : "") + '" href="#/channels' + (c[0] === "all" ? "" : "?c=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + "</div>";
     h += '<div class="ch-list" id="chList"></div>';
@@ -940,12 +945,15 @@
     var d = sectionData(key); return d ? d.chs.length + d.items.length : 0;
   }
   function viewSections() {
+    if (!DATA.series && SECSTATE.series !== "loading" && SECSTATE.series !== "done") needSection("series", function () { render(); });
+    if (!DATA.modern && SECSTATE.modern !== "loading" && SECSTATE.modern !== "done") needSection("modern", function () { render(); });
+    if (!DATA.films && SECSTATE.classic !== "loading" && SECSTATE.classic !== "done") needSection("classic", function () { render(); });
     var h = '<div class="page-head"><h1>الأقسام</h1><div class="sub"><span>كل قسم لوحده</span></div></div>';
     var shown = SECTIONS.filter(function (x) {
       if (x[0] === "series-foreign") return seriesOf("foreign").length > 0;
       if (x[0] === "series-ar") return seriesOf("ar").length > 0;
-      if (x[0] === "kids" || x[0] === "religion" || x[0] === "sport") return channelsOf(x[0]).length > 0;
-      return true;
+      if (x[0] === "kids" || x[0] === "religion" || x[0] === "sport" || x[0] === "news") return channelsOf(x[0]).length > 0;
+      return sectionCount(x[0]) > 0;
     });
     h += '<div class="grid c2 stagger" style="margin-top:14px">' + shown.map(function (x) {
       return '<a class="sec-card' + (x[3] === "#FBBF31" ? " light" : "") + '" href="#/section/' + x[0] + '" style="background:' + x[3] + '">' +
@@ -1060,9 +1068,12 @@
     liveRows.forEach(function (r) { liveBq[r.bq] = (liveBq[r.bq] || 0) + 1; });
     var chips = [["news", "أخبار"], ["sport", "رياضة"], ["series", "مسلسلات"], ["drama", "دراما"], ["religion", "ديني"], ["kids", "أطفال"], ["docs", "وثائقي"], ["general", "منوعات"], ["local", "محلية"], ["music", "أغاني"]];
     var dramaN = rows.filter(function (r) { return /drama|دراما/i.test(r.n || ""); }).length;
-    h += '<div class="chips wrap-chips" style="margin-top:12px">' + chips.map(function (c) {
+    h += '<div class="chips wrap-chips" style="margin-top:12px">' + chips.filter(function (c) {
       var n = c[0] === "drama" ? dramaN : (liveBq[c[0]] || 0);
-      return '<a class="chip" href="#/bouquet/' + c[0] + '">' + c[1] + (n ? " (" + n + ")" : "") + "</a>";
+      return n > 0;
+    }).map(function (c) {
+      var n = c[0] === "drama" ? dramaN : (liveBq[c[0]] || 0);
+      return '<a class="chip" href="#/bouquet/' + c[0] + '">' + c[1] + " (" + n + ")</a>";
     }).join("") + "</div>";
     var bqs = BQORDER.filter(function (k) { return liveBq[k]; });
     if (bqs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + bqs.map(function (k) {
