@@ -2,12 +2,12 @@
 (function () {
   "use strict";
 
-  var VER = "227";
+  var VER = "228";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
-  var CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
+  var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
   var SECFIELD = { modern: "modern", classic: "films", series: "series" };
@@ -43,7 +43,7 @@
   }
   function filmsOnly(list) { return list.filter(function (i) { return i.kind === "film"; }); }
   function ALLITEMS() {
-    var raw = ARABIC.concat(MODERN, FILMS, SERIES, PICKS, SUBBED), out = [], seen = {};
+    var raw = ARABIC.concat(MODERN, FILMS, SERIES, PICKS, SUBBED, OFFICIAL_DOCS), out = [], seen = {};
     for (var i = 0; i < raw.length; i++) {
       var it = raw[i];
       if (!it || seen[it.id]) continue;
@@ -892,7 +892,7 @@
     if (key === "series-ar") return { title: "مسلسلات عربية", chs: [], items: seriesOf("ar"), origin: "ar" };
     if (key === "series-foreign") return { title: "مسلسلات أجنبية", chs: [], items: seriesOf("foreign"), origin: "foreign" };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
-    if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; }) };
+    if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
     if (key === "kids") return { title: "أطفال", chs: channelsOf("kids"), items: [] };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
     if (key === "sport") return { title: "رياضة", chs: channelsOf("sport"), items: [] };
