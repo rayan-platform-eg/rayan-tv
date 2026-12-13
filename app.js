@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "253";
+  var VER = "254";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -343,7 +343,7 @@
       (c.num ? '<span class="cr-num">' + c.num + '</span>' : '') +
       logo(c, "sm") +
       '<span class="cr-main"><span class="cr-name" dir="auto">' + esc(c.name) + '</span>' +
-      '<span class="cr-sub">' + (c.recorded ? 'مسجّلة · ' : '<i class="live-dot"></i>مباشر · ') + esc(c.catName) + '</span></span>' +
+      '<span class="cr-sub">' + (c.recorded ? 'مسجّلة · ' : (c.offline ? '<i class="off-dot"></i>مش بتبثّ · ' : '<i class="live-dot"></i>مباشر · ')) + esc(c.catName) + '</span></span>' +
       '<span class="cr-btn">شغّل</span></a>';
   }
   function matchesChannelCat(c, cat) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); }
@@ -372,7 +372,8 @@
     cat = cat || "all";
     var list = CHANNELS.filter(function (c) { return matchesChannelCat(c, cat); });
     var recorded = list.filter(function (c) { return c.recorded; }).length;
-    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' متاحة · ' + arD(list.length - recorded) + ' مباشر' + (recorded ? ' · ' + arD(recorded) + ' مسجّلة' : '') + '</span></div></div>';
+    var offN = list.filter(function (c) { return c.offline && !c.recorded; }).length;
+    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' متاحة · ' + arD(list.length - recorded - offN) + ' مباشر' + (recorded ? ' · ' + arD(recorded) + ' مسجّلة' : '') + (offN ? ' · ' + arD(offN) + ' مش بتبثّ دلوقتي' : '') + '</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:12px">' + CATS.filter(function (c) {
       return c[0] === "all" || CHANNELS.some(function (x) { return matchesChannelCat(x, c[0]); });
     }).map(function (c) {
