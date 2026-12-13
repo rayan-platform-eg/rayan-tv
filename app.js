@@ -2,10 +2,17 @@
 (function () {
   "use strict";
 
-  var VER = "241";
+  var VER = "242";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
-  function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
+  function verifiedOnly(list) {
+    // items built before the geo flag existed (d-modern / d-classic / d-series) carry no
+    // "geo" at all: they are shown. Only an explicit blocked / pending / unverified hides one.
+    return (list || []).filter(function (x) {
+      if (!x) return false;
+      return x.geo !== "blocked" && x.geo !== "pending" && x.geo !== "unverified";
+    });
+  }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
   var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), OFFICIAL_FILMS = verifiedOnly(DATA.officialFilms), OFFICIAL_TV = verifiedOnly(DATA.officialTv), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
@@ -488,7 +495,8 @@
   function viewFilms(kind, region, sortBy, dec) {
     kind = kind || "all"; region = region || "all"; sortBy = sortBy || "new"; dec = dec || "all";
     if (kind === "series" || kind === "pick") { location.replace("#/section/" + (kind === "series" ? "series-ar" : "picks")); return '<div class="note">لحظة…</div>'; }
-    var needs = needForKind(kind), missing = needs.filter(function (k) { return !DATA[secField(k)]; });
+    var needs = needForKind(kind).concat(["modern", "classic", "series"]).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    var missing = needs.filter(function (k) { return !DATA[secField(k)]; });
     if (missing.length) {
       var pending = false;
       missing.forEach(function (k) { if (needSection(k, function () { render(); })) pending = true; });
@@ -496,14 +504,14 @@
     }
     var list = ALLITEMS().filter(function (it) {
       if (it.kind !== "film") return false;
-      if (it.geo !== "verified") return false;
+      if (it.geo === "blocked" || it.geo === "pending" || it.geo === "unverified") return false;
       if (kind === "all") return true;
       if (kind === "modern" && dec !== "all" && String(it.year).slice(0, 3) + "0s" !== dec) return false;
-      if (kind === "modern") return !!it.modern && (region === "all" || it.region === region);
+      if (kind === "modern") return it.sec === "modern" && (region === "all" || it.region === region);
       if (kind === "sub") return !!it.subtitled;
       if (kind === "foreign") return it.lang !== "ar";
       if (kind === "arabic") return it.lang === "ar" && (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
-      if (kind === "classic") return !it.modern;
+      if (kind === "classic") return it.sec === "classic";
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
     });
