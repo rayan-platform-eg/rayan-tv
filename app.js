@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "244";
+  var VER = "245";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -338,7 +338,7 @@
       (c.num ? '<span class="cr-num">' + c.num + '</span>' : '') +
       logo(c, "sm") +
       '<span class="cr-main"><span class="cr-name" dir="auto">' + esc(c.name) + '</span>' +
-      '<span class="cr-sub"><i class="live-dot"></i>مباشر · ' + esc(c.catName) + '</span></span>' +
+      '<span class="cr-sub">' + (c.recorded ? 'مسجّلة · ' : '<i class="live-dot"></i>مباشر · ') + esc(c.catName) + '</span></span>' +
       '<span class="cr-btn">شغّل</span></a>';
   }
   function setupChList() {
@@ -400,9 +400,11 @@
         '<a class="btn btn-soft" href="#/channel/' + ch.id + '?force=1">شغّل على أي حال</a>' +
         '</div></div>';
     }
+    var recNote = ch.recorded ? '<div class="note" style="margin-top:10px">القناة مش بتبثّ مباشر على يوتيوب دلوقتي، فبنعرض آخر فيديو رسمي كامل من قناتها الرسمية.</div>' : "";
     var h = '<div class="pl-stage" id="plStage">' +
       (poster ? '<div class="pl-poster" style="background-image:url(\'' + poster + '\')"></div>' : '') +
       '<iframe class="pl-video" src="' + src + '" title="' + esc(ch.name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+
       '<a class="pl-arrow prev" href="#/channel/' + (prevChannelId(ch.id) || ch.id) + '" aria-label="القناة السابقة"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></a>' +
       '<a class="pl-arrow next" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '" aria-label="القناة التالية"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a>' +
       '<div class="pl-overlay" id="plOverlay" hidden>' +
@@ -413,8 +415,9 @@
       '</div>' +
       '<div class="pl-nav-fs" id="plFsNav"><a class="btn btn-soft" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">القناة التالية ›</a></div>' +
       '</div>';
+    h += recNote;
     h += '<div class="pl-info">' +
-      '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "مش بتبثّ دلوقتي" : "بث مباشر") + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
+      '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "مش بتبثّ دلوقتي" : (ch.recorded ? "مسجّلة" : "بث مباشر")) + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
       '<div class="pl-btns">' +
         '<a class="pl-btn" href="#/channels">القنوات</a>' +
         '<a class="pl-btn" href="#/guide">الدليل</a>' +
