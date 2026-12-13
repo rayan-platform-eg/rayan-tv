@@ -2,12 +2,12 @@
 (function () {
   "use strict";
 
-  var VER = "229";
+  var VER = "230";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) { return (list || []).filter(function (x) { return x && x.geo === "verified"; }); }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
-  var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
+  var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), OFFICIAL_FILMS = verifiedOnly(DATA.officialFilms), OFFICIAL_TV = verifiedOnly(DATA.officialTv), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), LIVECH = DATA.livech || [];
   var COUNTS = DATA.counts || {};
   var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js" };
   var SECFIELD = { modern: "modern", classic: "films", series: "series" };
@@ -43,7 +43,7 @@
   }
   function filmsOnly(list) { return list.filter(function (i) { return i.kind === "film"; }); }
   function ALLITEMS() {
-    var raw = ARABIC.concat(MODERN, FILMS, SERIES, PICKS, SUBBED, OFFICIAL_DOCS), out = [], seen = {};
+    var raw = ARABIC.concat(MODERN, FILMS, SERIES, PICKS, SUBBED, OFFICIAL_DOCS, OFFICIAL_FILMS, OFFICIAL_TV), out = [], seen = {};
     for (var i = 0; i < raw.length; i++) {
       var it = raw[i];
       if (!it || seen[it.id]) continue;
@@ -246,7 +246,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "series-foreign", "docs", "news", "kids", "sport"];
+  var HOME_SECS = ["arabic-films", "docs", "series-ar", "series-foreign", "arabic-films-official", "tv", "news", "kids", "sport"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -833,6 +833,8 @@
     ["series-ar", "مسلسلات عربية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["series-foreign", "مسلسلات أجنبية", "كوري وتركي وغيرهم", "#5B3A8C", "", "series"],
     ["docs", "وثائقي", "أفلام وقنوات وثائقية", "#1B5E8C", "", "docs"],
+    ["arabic-films-official", "أفلام عربية", "أفلام عربية من قنوات رسمية", "#0E7490", "", "films"],
+    ["tv", "تلفزيون", "حلقات وبرامج من قنوات رسمية", "#7C3AED", "", "series"],
     ["kids", "أطفال", "قنوات أطفال رسمية", "#FBBF31", "", "kids"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
@@ -897,6 +899,8 @@
     if (key === "series-foreign") return { title: "مسلسلات أجنبية", chs: [], items: seriesOf("foreign"), origin: "foreign" };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
+    if (key === "arabic-films-official") return { title: "أفلام عربية", chs: [], items: OFFICIAL_FILMS };
+    if (key === "tv") return { title: "تلفزيون", chs: [], items: OFFICIAL_TV };
     if (key === "kids") return { title: "أطفال", chs: channelsOf("kids"), items: [] };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
     if (key === "sport") return { title: "رياضة", chs: channelsOf("sport"), items: [] };
