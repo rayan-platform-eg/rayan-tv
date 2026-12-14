@@ -23,7 +23,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preload" href="fonts/cairo-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=281">
+<link rel="stylesheet" href="app.css?v=283">
 <script>try{var t=localStorage.getItem("sahra.theme");if(!t){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 </head>
 <body>
@@ -37,6 +37,9 @@
     <img class="brand-word brand-word-l" src="icons/rayan-tv-wordmark-light.png" alt="" width="108" height="26">
   </a>
   <div class="topbar-actions">
+    <a class="icon-btn" href="#/" id="homeBtn" aria-label="الرئيسية" title="الرئيسية">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+    </a>
     <button class="icon-btn" id="installBtn" hidden aria-label="تثبيت التطبيق" title="ثبّت التطبيق">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
     </button>
@@ -55,7 +58,6 @@
 <main id="app" tabindex="-1"></main>
 
 <nav class="tabbar" id="tabbar">
-  <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
   <a href="#/nilesat" data-tab="nilesat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M8.4 15.6a5 5 0 0 1 0-7.2M15.6 8.4a5 5 0 0 1 0 7.2"/><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>نايل سات</span></a>
 </nav>
 
@@ -69,8 +71,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=281"></script>
+<script src="data.js?v=283"></script>
 <script src="freq.js"></script>
-<script src="app.js?v=281"></script>
+<script src="app.js?v=283"></script>
 </body>
 </html>
