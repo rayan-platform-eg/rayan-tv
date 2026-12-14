@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "283";
+  var VER = "284";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -328,7 +328,6 @@
     if ((PREV.modern || []).length) h += row("أفلام حديثة", PREV.modern.map(posterCard).join(""), "#/films?k=modern");
     if ((PREV.classic || []).length) h += row("أفلام كلاسيكية", PREV.classic.map(posterCard).join(""), "#/films");
     if ((PREV.series || []).length) h += row("مسلسلات كاملة", PREV.series.map(posterCard).join(""), "#/section/series-ar");
-    h += '<div class="wrap" style="margin-top:22px"><a class="guide-card" href="#/live"><span class="gc-ico">' + ico("tv") + '</span><span class="gc-txt"><b>بث مستمر</b><span>قنوات أفلام شغالة ٢٤ ساعة من مصادر رسمية</span></span><span class="gc-arrow">‹</span></a></div>';
     h += '<div class="wrap" style="margin-top:10px"><a class="guide-card" href="#/archive"><span class="gc-ico">' + ico("filmsEmpty") + '</span><span class="gc-txt"><b>الأرشيف</b><span>وثائقيات وأفلام من أرشيفات مجانية قانونية</span></span><span class="gc-arrow">‹</span></a></div>';
     h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بثّها رسمي من القنوات نفسها على يوتيوب، والأفلام من أرشيف الإنترنت وأفلام عربية من قنوات رسمية. مفيش محتوى مقرصن هنا.</div></div>';
     return h;
@@ -1377,7 +1376,7 @@
     setBack(seg[0] || "");
     bind();
   }
-  var ROOTS = ["", "sections", "nilesat"];
+  var ROOTS = ["", "sections"];
   function setBack(seg) {
     var b = document.getElementById("backBtn");
     if (!b) return;
@@ -1388,7 +1387,7 @@
     else location.hash = "#/";
   }
   function setTab(seg) {
-    var map = { "": "home", channels: "channels", sections: "channels", section: "channels", nilesat: "nilesat", bouquet: "nilesat" };
+    var map = { "": "home", channels: "channels", sections: "channels", section: "channels" };
     var cur = map[seg] || "home";
     document.querySelectorAll("#tabbar a").forEach(function (a) {
       a.classList.toggle("on", a.getAttribute("data-tab") === cur);
