@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "273";
+  var VER = "274";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -268,7 +268,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "docs", "series-ar", "series-foreign", "news", "sport"];
+  var HOME_SECS = ["arabic-films", "series-ar", "series-foreign", "news", "sport"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -892,7 +892,6 @@
     ["foreign-films", "أفلام أجنبية", "أفلام عالمية ومترجمة", "#0A4C8F", "", "films"],
     ["series-ar", "مسلسلات عربية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["series-foreign", "مسلسلات أجنبية", "كوري وتركي وغيرهم", "#5B3A8C", "", "series"],
-    ["docs", "وثائقي", "أفلام وقنوات وثائقية", "#1B5E8C", "", "docs"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
