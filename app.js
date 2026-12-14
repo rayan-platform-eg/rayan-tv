@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "284";
+  var VER = "285";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -123,6 +123,7 @@
     document.documentElement.setAttribute("data-fs", S.font || "normal");
   }
   var saved = read("saved", []);
+  try { write("progress", {}); } catch (e) {}
   var progress = read("progress", {});
   function isSaved(id) { return saved.indexOf(id) > -1; }
   function toggleSaved(id) {
@@ -306,20 +307,6 @@
       }).join("") + "</div>" +
       '<div class="live-count">المتوفر على المنصة: ' + displayedTitleCount() + " · " + arD(CHANNELS.length) + " قناة</div>" +
       '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
-    /* 2) كمّل من حيث وقفت */
-    var watching0 = Object.keys(progress).map(function (id) { return { it: itemById(id), p: progress[id] }; })
-      .filter(function (x) { return x.it && getProgress(x.it.id); }).slice(0, 10);
-    if (watching0.length) {
-      h += '<div class="resume-head"><h2>كمّل من حيث وقفت</h2><a href="#/saved">الكل</a></div>';
-      h += '<div class="row resume-row stagger">' + watching0.map(function (x) {
-        var it = x.it, pct = Math.min(100, Math.round(x.p.t / (x.p.d || 1) * 100));
-        return '<a class="r-card" href="#/watch/' + encodeURIComponent(it.id) + (it.sec ? "?s=" + it.sec : "") + '">' +
-          '<span class="r-thumb" data-bg="url(\'' + smallPoster(it.poster) + '\')"></span>' +
-          '<span class="r-bar"><i style="width:' + pct + '%"></i></span>' +
-          '<span class="r-t">' + esc(it.ar) + '</span>' +
-          '<span class="r-s">باقي ' + fmtDur(Math.max(0, (x.p.d || 0) - x.p.t)) + '</span></a>';
-      }).join("") + "</div>";
-    }
     /* 3) قنوات مصرية */
     var egs = CHANNELS.filter(function (c) { return c.eg; });
     if (egs.length) h += row("قنوات مصرية", egs.map(chCard).join(""), "#/channels?c=eg");
@@ -327,7 +314,6 @@
     if (ARABIC.length) h += row("أفلام مصرية", ARABIC.slice(0, 12).map(posterCard).join(""), "#/films?k=arabic");
     if ((PREV.modern || []).length) h += row("أفلام حديثة", PREV.modern.map(posterCard).join(""), "#/films?k=modern");
     if ((PREV.classic || []).length) h += row("أفلام كلاسيكية", PREV.classic.map(posterCard).join(""), "#/films");
-    if ((PREV.series || []).length) h += row("مسلسلات كاملة", PREV.series.map(posterCard).join(""), "#/section/series-ar");
     h += '<div class="wrap" style="margin-top:10px"><a class="guide-card" href="#/archive"><span class="gc-ico">' + ico("filmsEmpty") + '</span><span class="gc-txt"><b>الأرشيف</b><span>وثائقيات وأفلام من أرشيفات مجانية قانونية</span></span><span class="gc-arrow">‹</span></a></div>';
     h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بثّها رسمي من القنوات نفسها على يوتيوب، والأفلام من أرشيف الإنترنت وأفلام عربية من قنوات رسمية. مفيش محتوى مقرصن هنا.</div></div>';
     return h;
@@ -1163,7 +1149,7 @@
     h += '<div class="set-group"><h2>البيانات</h2>' +
       '<div class="set-row"><div class="set-lbl"><b>الكاش والتحديثات</b><span>بيمسح نسخة الموقع المحفوظة عشان تفتح آخر نسخة</span></div>' +
       '<div class="chips set-opts"><button class="chip" id="clearCache">امسح الكاش</button></div></div>' +
-      '<div class="set-row"><div class="set-lbl"><b>سجل المشاهدة</b><span>بيمسح «كمّل من حيث وقفت»</span></div>' +
+      '<div class="set-row"><div class="set-lbl"><b>سجل المشاهدة</b><span>بيمسح بيانات المشاهدة من جهازك</span></div>' +
       '<div class="chips set-opts"><button class="chip" id="clearWatch">امسح السجل</button></div></div>' +
       '</div>';
     h += '<div class="set-group"><h2>عن التطبيق</h2><div class="set-about">' +
@@ -1200,7 +1186,7 @@
     };
     var cw = document.getElementById("clearWatch");
     if (cw) cw.onclick = function () {
-      if (!window.confirm("هيمسح سجل المشاهدة من جهازك. تكمل؟")) return;
+      if (!window.confirm("هيمسح بيانات المشاهدة من جهازك. تكمل؟")) return;
       beep(520);
       saved.length = 0; write("saved", []); progress = {}; write("progress", {});
       toast("سجل المشاهدة اتمسح");
