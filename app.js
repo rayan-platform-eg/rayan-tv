@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "285";
+  var VER = "286";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -289,7 +289,8 @@
       if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
       // an empty section is not shown at all: no "قريبًا" cards on the home page
       if (!parts.length) return;
-      out.push([meta[1], parts.join(" · "), "#/section/" + k, meta[3], meta[5]]);
+      var href = k === "arabic-films" ? "#/films?k=arabic" : "#/section/" + k;
+      out.push([meta[1], parts.join(" · "), href, meta[3], meta[5]]);
     });
     return out;
   }
@@ -504,7 +505,12 @@
       if (kind === "modern") return it.sec === "modern" && (region === "all" || modernRegion(it) === region);
       if (kind === "sub") return !!it.subtitled;
       if (kind === "foreign") return it.lang !== "ar";
-      if (kind === "arabic") return (dec === "all" || String(it.year).slice(0, 3) + "0s" === dec);
+      if (kind === "arabic") {
+        if (dec === "all") return true;
+        var yA = parseInt(it.year, 10);
+        if (dec === "none") return !yA;
+        return !!yA && Math.floor(yA / 10) * 10 + "s" === dec;
+      }
       if (kind === "classic") return it.sec === "classic";
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
@@ -527,7 +533,26 @@
       }).join("") + "</div>";
     }
     if (kind === "arabic" || kind === "modern") {
-      var decs = [["all", "كل السنين"], ["2020s", "2020s"], ["2010s", "2010s"], ["2000s", "2000s"]];
+      var decs = [["all", "كل السنين"]];
+      if (kind === "arabic") {
+        var dCount = {}, noYearN = 0, totalA = 0;
+        src.forEach(function (it) {
+          if (it.kind !== "film") return;
+          totalA++;
+          var y = parseInt(it.year, 10);
+          if (!y) { noYearN++; return; }
+          var dk = Math.floor(y / 10) * 10 + "s";
+          dCount[dk] = (dCount[dk] || 0) + 1;
+        });
+        decs = [["all", "كل السنين (" + arD(totalA) + ")"]];
+        Object.keys(dCount).sort(function (x, y) { return parseInt(y, 10) - parseInt(x, 10); }).forEach(function (dk) {
+          var d0 = parseInt(dk, 10);
+          decs.push([dk, arD(d0) + "–" + arD(d0 + 9) + " (" + arD(dCount[dk]) + ")"]);
+        });
+        if (noYearN) decs.push(["none", "بدون سنة (" + arD(noYearN) + ")"]);
+      } else {
+        decs = decs.concat([["2020s", "2020s"], ["2010s", "2010s"], ["2000s", "2000s"]]);
+      }
       h += '<div class="chips sub-chips wrap-chips">' + decs.map(function (c) {
         return '<a class="chip ' + (c[0] === dec ? "on" : "") + '" href="#/films?k=' + kind + (region === "all" || kind !== "modern" ? "" : "&r=" + region) + (c[0] === "all" ? "" : "&d=" + c[0]) + '">' + c[1] + "</a>";
       }).join("") + '<a class="chip ' + (sortBy === "old" ? "on" : "") + '" href="#/films?k=' + kind + (region === "all" || kind !== "modern" ? "" : "&r=" + region) + (dec === "all" ? "" : "&d=" + dec) + "&o=" + (sortBy === "old" ? "new" : "old") + '">' + (sortBy === "old" ? "الأقدم أولاً" : "الأحدث أولاً") + "</a></div>";
