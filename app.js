@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "255";
+  var VER = "256";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -220,7 +220,7 @@
     var off = !!ch.offline;
     return '<a class="ch-card' + (off ? " is-off" : "") + '" href="#/channel/' + ch.id + '">' + logo(ch) +
       '<div class="ch-name">' + esc(ch.name) + "</div>" +
-      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>مش بتبثّ' : '<i class="live-dot"></i>مباشر') +
+      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>غير متاحة' : '<i class="live-dot"></i>مباشر') +
       (ch.catName ? " · " + esc(ch.catName) : "") + "</div></a>";
   }
   function chTile(ch) {
@@ -228,7 +228,7 @@
     return '<a class="ch-tile' + (off ? " is-off" : "") + '" href="#/channel/' + ch.id + '">' + logo(ch) +
       '<div class="ch-tile-body">' + (ch.num ? '<div class="ch-num">' + ch.num + "</div>" : "") +
       '<div class="ch-name">' + esc(ch.name) + "</div>" +
-      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>مش بتبثّ' : '<i class="live-dot"></i>مباشر') +
+      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>غير متاحة' : '<i class="live-dot"></i>مباشر') +
       (ch.catName ? " · " + esc(ch.catName) : "") + "</div></div></a>";
   }
   function smallPoster(u) {
@@ -343,7 +343,7 @@
       (c.num ? '<span class="cr-num">' + c.num + '</span>' : '') +
       logo(c, "sm") +
       '<span class="cr-main"><span class="cr-name" dir="auto">' + esc(c.name) + '</span>' +
-      '<span class="cr-sub">' + (c.recorded ? 'مسجّلة · ' : '<i class="live-dot"></i>مباشر · ') + esc(c.catName) + '</span></span>' +
+      '<span class="cr-sub">' + (c.offline ? 'غير متاحة الآن · ' : (c.recorded ? 'مسجّلة · ' : '<i class="live-dot"></i>مباشر · ')) + esc(c.catName) + '</span></span>' +
       '<span class="cr-btn">شغّل</span></a>';
   }
   function matchesChannelCat(c, cat) { return cat === "all" || (cat === "eg" ? !!c.eg : c.cat === cat); }
@@ -372,7 +372,8 @@
     cat = cat || "all";
     var list = CHANNELS.filter(function (c) { return matchesChannelCat(c, cat); });
     var recorded = list.filter(function (c) { return c.recorded; }).length;
-    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' متاحة · ' + arD(list.length - recorded) + ' مباشر' + (recorded ? ' · ' + arD(recorded) + ' مسجّلة' : '') + '</span></div></div>';
+    var offN = list.filter(function (c) { return c.offline; }).length;
+    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' · ' + arD(list.length - recorded - offN) + ' مباشر' + (offN ? ' · ' + arD(offN) + ' غير متاحة الآن' : '') + (recorded ? ' · ' + arD(recorded) + ' مسجّلة' : '') + '</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:12px">' + CATS.filter(function (c) {
       return c[0] === "all" || CHANNELS.some(function (x) { return matchesChannelCat(x, c[0]); });
     }).map(function (c) {
@@ -387,7 +388,7 @@
     var ch = chById(id);
     if (!ch) return notFound();
     LASTCH = id;
-    if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>القناة مش بتبثّ دلوقتي</h2>' +
+    if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>غير متاحة الآن</h2>' +
       '<p>' + esc(ch.name) + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
     var src = ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
@@ -396,7 +397,7 @@
       var ytl = ch.vid ? "https://www.youtube.com/watch?v=" + ch.vid : "https://www.youtube.com/channel/" + ch.yid + "/live";
       return '<div class="pl-off">' +
         '<span class="pl-off-ico">' + ico("tv") + '</span>' +
-        '<h2>القناة مش بتبثّ دلوقتي</h2>' +
+        '<h2>غير متاحة الآن</h2>' +
         '<p>' + esc(ch.name) + (ch.catName ? " · " + esc(ch.catName) : "") + '</p>' +
         '<div class="pl-off-btns">' +
         '<a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a>' +
@@ -421,7 +422,7 @@
       '</div>';
     h += recNote;
     h += '<div class="pl-info">' +
-      '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "مش بتبثّ دلوقتي" : (ch.recorded ? "مسجّلة" : "بث مباشر")) + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
+      '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "غير متاحة الآن" : (ch.recorded ? "مسجّلة" : "بث مباشر")) + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
       '<div class="pl-btns">' +
         '<a class="pl-btn" href="#/channels">القنوات</a>' +
         '<a class="pl-btn" href="#/guide">الدليل</a>' +
@@ -1242,7 +1243,9 @@
   function viewStatus() {
     var vc = CHANNELS.length;
     ensureCatalog(CATALOGS, render);
-    var vl = CHANNELS.filter(function (c) { return !c.recorded; }).length;
+    var vl = CHANNELS.filter(function (c) { return !c.recorded && !c.offline; }).length;
+    var vr = CHANNELS.filter(function (c) { return !!c.recorded; }).length;
+    var voff = CHANNELS.filter(function (c) { return !!c.offline; }).length;
     var blocked = catalogReady() ? dedupe(["arabic","modern","films","series","picks","subtitled","officialDocs","officialFilms","officialTv"].flatMap(function (k) { return DATA[k] || []; }).filter(function (x) { return x.kind === "film" && x.geo === "blocked"; })).length : null;
     var held = catalogReady() ? dedupe(CATALOGS.map(secField).concat(["arabic","picks","subtitled","officialDocs","officialFilms","officialTv"]).flatMap(function (k) { return DATA[k] || []; }).filter(function (x) { return ["pending", "unverified"].indexOf(x.geo) !== -1; })).length : null;
     var fu = (window.FREQ && FREQ.updated) ? FREQ.updated : "—";
@@ -1250,7 +1253,7 @@
     var rows = [
       ["آخر فحص للقنوات", cairoTime(Date.parse(DATA.liveCheckedAt))],
       ["آخر تحديث لجدول الترددات", fu + (fs ? " · " + fs : "")],
-      ["قنوات معروضة", arD(vc) + " · مباشر: " + arD(vl) + " · مسجّلة: " + arD(vc - vl)],
+      ["قنوات معروضة", arD(vc) + " · مباشر: " + arD(vl) + (voff ? " · غير متاحة: " + arD(voff) : "") + (vr ? " · مسجّلة: " + arD(vr) : "")],
       ["كل العناوين المعروضة", catalogReady() ? arD(ALLITEMS().length) : (catalogFailed() ? "غير متاح" : "بيتحسب…")],
       ["أفلام غير متاحة في مصر", blocked === null ? "—" : arD(blocked)],
       ["عناوين لسه تحت المراجعة", held === null ? "—" : arD(held)],
