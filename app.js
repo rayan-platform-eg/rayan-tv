@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "280";
+  var VER = "281";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -272,7 +272,7 @@
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
-    var out = [["قنوات تلفزيونية", chTxt(CHANNELS.length), "#/channels", "#04386F", "tv"]];
+    var out = [];
     HOME_SECS.forEach(function (k) {
       var meta = SECTIONS.filter(function (x) { return x[0] === k; })[0];
       if (!meta) return;
@@ -885,7 +885,7 @@
     ["news", "قنوات إخبارية", "بث مباشر رسمي", "#04386F", "", "news"],
     ["arabic-films", "أفلام مصرية", "أفلام مصرية كاملة", "#01B1C3", "", "films"],
     ["foreign-films", "أفلام أجنبية", "أفلام عالمية ومترجمة", "#0A4C8F", "", "films"],
-    ["series-ar", "مسلسلات عربية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
+    ["series-ar", "مسلسلات مصرية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
@@ -945,7 +945,7 @@
     if (key === "arabic-films") return { title: "أفلام مصرية", chs: [], items: arabicFilms() };
     if (key === "foreign-films") return { title: "أفلام أجنبية", chs: [], items: foreignFilms() };
     if (key === "series") return { title: "مسلسلات", chs: [], items: SERIES };
-    if (key === "series-ar") return { title: "مسلسلات عربية", chs: [], items: seriesOf("ar"), origin: "ar" };
+    if (key === "series-ar") return { title: "مسلسلات مصرية", chs: [], items: seriesOf("ar"), origin: "ar" };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
