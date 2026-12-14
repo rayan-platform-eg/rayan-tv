@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "271";
+  var VER = "273";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -268,7 +268,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "docs", "series-ar", "series-foreign", "news", "kids", "sport"];
+  var HOME_SECS = ["arabic-films", "docs", "series-ar", "series-foreign", "news", "sport"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -339,7 +339,7 @@
     return h;
   }
 
-  var CATS = [["all", "الكل"], ["eg", "مصري"], ["news", "أخبار"], ["general", "عام"], ["drama", "دراما"], ["series", "مسلسلات"], ["doc", "وثائقي"], ["religion", "ديني"], ["sport", "رياضة"], ["kids", "أطفال"], ["music", "أغاني"], ["local", "محلية"]];
+  var CATS = [["all", "الكل"], ["eg", "مصري"], ["news", "أخبار"], ["general", "عام"], ["drama", "دراما"], ["series", "مسلسلات"], ["doc", "وثائقي"], ["religion", "ديني"], ["sport", "رياضة"], ["music", "أغاني"], ["local", "محلية"]];
   function chNo(c) { return (typeof NUMS !== "undefined" && NUMS[c.id]) || c.num; }
   function chRow(c) {
     return '<a class="ch-row" href="#/channel/' + c.id + '">' +
@@ -893,7 +893,6 @@
     ["series-ar", "مسلسلات عربية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["series-foreign", "مسلسلات أجنبية", "كوري وتركي وغيرهم", "#5B3A8C", "", "series"],
     ["docs", "وثائقي", "أفلام وقنوات وثائقية", "#1B5E8C", "", "docs"],
-    ["kids", "أطفال", "قنوات أطفال رسمية", "#FBBF31", "", "kids"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
@@ -957,7 +956,6 @@
     if (key === "series-foreign") return { title: "مسلسلات أجنبية", chs: [], items: seriesOf("foreign"), origin: "foreign" };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
-    if (key === "kids") return { title: "أطفال", chs: channelsOf("kids"), items: [] };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
     if (key === "sport") return { title: "رياضة", chs: channelsOf("sport"), items: [] };
     return null;
