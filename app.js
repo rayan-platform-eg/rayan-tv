@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "278";
+  var VER = "279";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -324,8 +324,6 @@
     var egs = CHANNELS.filter(function (c) { return c.eg; });
     if (egs.length) h += row("قنوات مصرية", egs.map(chCard).join(""), "#/channels?c=eg");
     /* 4) محتوى */
-    var savedItems = saved.map(itemById).filter(Boolean).slice(0, 8);
-    if (savedItems.length) h += row("شوف بعدين", savedItems.map(posterCard).join(""), "#/saved");
     if (ARABIC.length) h += row("أفلام مصرية", ARABIC.slice(0, 12).map(posterCard).join(""), "#/films?k=arabic");
     if ((PREV.modern || []).length) h += row("أفلام حديثة", PREV.modern.map(posterCard).join(""), "#/films?k=modern");
     if ((PREV.classic || []).length) h += row("أفلام كلاسيكية", PREV.classic.map(posterCard).join(""), "#/films");
@@ -631,7 +629,7 @@
       (it.dur ? "<span>·</span><span>" + fmtDur(it.dur) + "</span>" : "") + "</div></div>";
     if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3><p>جرّب تفتحه على يوتيوب أو ارجع للقائمة.</p><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
     h += (yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
-      '<div class="actions"><button class="btn btn-solid" id="saveBtn" data-id="' + it.id + '">' + (isSaved(it.id) ? "محفوظ ✓" : "+ شوف بعدين") + "</button>" +
+      '<div class="actions">' +
       (yt ? "" : '<button class="btn btn-soft" id="restartBtn">من الأول</button>') +
       (!yt && p ? '<span class="pill">وقفت عند ' + fmtDur(p.t) + "</span>" : "") + "</div>";
     if (seasons) {
@@ -1166,7 +1164,7 @@
     h += '<div class="set-group"><h2>البيانات</h2>' +
       '<div class="set-row"><div class="set-lbl"><b>الكاش والتحديثات</b><span>بيمسح نسخة الموقع المحفوظة عشان تفتح آخر نسخة</span></div>' +
       '<div class="chips set-opts"><button class="chip" id="clearCache">امسح الكاش</button></div></div>' +
-      '<div class="set-row"><div class="set-lbl"><b>سجل المشاهدة</b><span>بيمسح «كمّل من حيث وقفت» و«شوف بعدين»</span></div>' +
+      '<div class="set-row"><div class="set-lbl"><b>سجل المشاهدة</b><span>بيمسح «كمّل من حيث وقفت»</span></div>' +
       '<div class="chips set-opts"><button class="chip" id="clearWatch">امسح السجل</button></div></div>' +
       '</div>';
     h += '<div class="set-group"><h2>عن التطبيق</h2><div class="set-about">' +
@@ -1203,7 +1201,7 @@
     };
     var cw = document.getElementById("clearWatch");
     if (cw) cw.onclick = function () {
-      if (!window.confirm("هيمسح سجل المشاهدة و«شوف بعدين» من جهازك. تكمل؟")) return;
+      if (!window.confirm("هيمسح سجل المشاهدة من جهازك. تكمل؟")) return;
       beep(520);
       saved.length = 0; write("saved", []); progress = {}; write("progress", {});
       toast("سجل المشاهدة اتمسح");
@@ -1366,7 +1364,6 @@
     else if (seg[0] === "watch") h = viewItem(seg[1]);
     else if (seg[0] === "guide") h = viewGuide(seg[1], r.q.s);
     else if (seg[0] === "rcv") h = viewRcv(seg[1]);
-    else if (seg[0] === "saved") h = viewSaved();
     else if (seg[0] === "settings") h = viewSettings();
     else if (seg[0] === "status") h = viewStatus();
     else h = notFound();
@@ -1380,7 +1377,7 @@
     setBack(seg[0] || "");
     bind();
   }
-  var ROOTS = ["", "sections", "nilesat", "saved"];
+  var ROOTS = ["", "sections", "nilesat"];
   function setBack(seg) {
     var b = document.getElementById("backBtn");
     if (!b) return;
@@ -1391,7 +1388,7 @@
     else location.hash = "#/";
   }
   function setTab(seg) {
-    var map = { "": "home", channels: "channels", sections: "channels", section: "channels", nilesat: "nilesat", bouquet: "nilesat", saved: "saved" };
+    var map = { "": "home", channels: "channels", sections: "channels", section: "channels", nilesat: "nilesat", bouquet: "nilesat" };
     var cur = map[seg] || "home";
     document.querySelectorAll("#tabbar a").forEach(function (a) {
       a.classList.toggle("on", a.getAttribute("data-tab") === cur);
