@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "277";
+  var VER = "278";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -268,7 +268,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "series-ar", "series-foreign", "news", "sport"];
+  var HOME_SECS = ["arabic-films", "series-ar", "news", "sport"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -888,7 +888,6 @@
     ["arabic-films", "أفلام مصرية", "أفلام مصرية كاملة", "#01B1C3", "", "films"],
     ["foreign-films", "أفلام أجنبية", "أفلام عالمية ومترجمة", "#0A4C8F", "", "films"],
     ["series-ar", "مسلسلات عربية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
-    ["series-foreign", "مسلسلات أجنبية", "كوري وتركي وغيرهم", "#5B3A8C", "", "series"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
@@ -940,7 +939,7 @@
   }
   function sectionNeeds(key) {
     if (key === "arabic-films" || key === "foreign-films" || key === "docs") return ["modern", "classic"];
-    if (key === "series" || key === "series-ar" || key === "series-foreign" || key === "picks") return ["series"];
+    if (key === "series" || key === "series-ar" || key === "picks") return ["series"];
     return [];
   }
   function sectionData(key) {
@@ -949,7 +948,6 @@
     if (key === "foreign-films") return { title: "أفلام أجنبية", chs: [], items: foreignFilms() };
     if (key === "series") return { title: "مسلسلات", chs: [], items: SERIES };
     if (key === "series-ar") return { title: "مسلسلات عربية", chs: [], items: seriesOf("ar"), origin: "ar" };
-    if (key === "series-foreign") return { title: "مسلسلات أجنبية", chs: [], items: seriesOf("foreign"), origin: "foreign" };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
@@ -1002,7 +1000,7 @@
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
       (d.items.length ? d.items.length + " عنوان" : "") + "</span></div></div>";
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
-    if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "series-foreign" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
+    if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length) {
       h += '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>القسم ده فاضي دلوقتي</h3>' +
         '<p>' + (key === "arabic-films"
