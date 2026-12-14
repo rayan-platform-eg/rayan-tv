@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "258";
+  var VER = "259";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -325,7 +325,7 @@
     if (egs.length) h += row("قنوات مصرية", egs.map(chCard).join(""), "#/channels?c=eg");
     /* 3b) ناشونال جيوغرافيك أبوظبي — بطاقة مستقلة */
     var ng = chById("natgeo-abudhabi");
-    if (ng) h += '<div class="wrap" style="margin-top:18px"><a class="guide-card" href="#/channel/' + ng.id + '"><span class="gc-ico">' + ico("tv") + '</span><span class="gc-txt"><b>' + esc(ng.name) + '</b><span>' + (ng.offline ? "غير متاحة الآن" : "بث مباشر") + '</span></span><span class="gc-arrow">‹</span></a></div>';
+    if (ng) h += '<div class="wrap" style="margin-top:18px"><a class="guide-card" href="#/channel/' + ng.id + '"><span class="gc-ico"><img src="icons/ch/natgeo-abudhabi.png" alt="" style="width:26px;height:26px;border-radius:7px;object-fit:cover"></span><span class="gc-txt"><b>' + esc(ng.name) + '</b><span>' + (ng.offline ? "غير متاحة الآن" : "بث مباشر") + '</span></span><span class="gc-arrow">‹</span></a></div>';
     /* 4) محتوى */
     var savedItems = saved.map(itemById).filter(Boolean).slice(0, 8);
     if (savedItems.length) h += row("شوف بعدين", savedItems.map(posterCard).join(""), "#/saved");
