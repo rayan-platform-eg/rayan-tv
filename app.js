@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "407";
+  var VER = "409";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
