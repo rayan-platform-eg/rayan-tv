@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "354";
+  var VER = "355";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -269,7 +269,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "series-ar", "news", "sport"];
+  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "news"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -289,7 +289,7 @@
       if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
       // an empty section is not shown at all: no "قريبًا" cards on the home page
       if (!parts.length) return;
-      var href = k === "arabic-films" ? "#/films?k=arabic" : "#/section/" + k;
+      var href = k === "arabic-films" ? "#/films?k=arabic" : (k === "foreign-films" ? "#/films?k=foreign" : "#/section/" + k);
       out.push([meta[1], parts.join(" · "), href, meta[3], meta[5]]);
     });
     return out;
@@ -308,14 +308,6 @@
       }).join("") + "</div>" +
       '<div class="live-count">المتوفر على المنصة: ' + displayedTitleCount() + " · " + arD(CHANNELS.length) + " قناة</div>" +
       '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
-    /* 3) قنوات مصرية */
-    var egs = CHANNELS.filter(function (c) { return c.eg; });
-    if (egs.length) h += row("قنوات مصرية", egs.map(chCard).join(""), "#/channels?c=eg");
-    /* 4) محتوى */
-    if (ARABIC.length) h += row("أفلام مصرية", ARABIC.slice(0, 12).map(posterCard).join(""), "#/films?k=arabic");
-    if ((PREV.modern || []).length) h += row("أفلام حديثة", PREV.modern.map(posterCard).join(""), "#/films?k=modern");
-    if ((PREV.classic || []).length) h += row("أفلام كلاسيكية", PREV.classic.map(posterCard).join(""), "#/films");
-    h += '<div class="wrap" style="margin-top:10px"><a class="guide-card" href="#/archive"><span class="gc-ico">' + ico("filmsEmpty") + '</span><span class="gc-txt"><b>الأرشيف</b><span>وثائقيات وأفلام من أرشيفات مجانية قانونية</span></span><span class="gc-arrow">‹</span></a></div>';
     h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بثّها رسمي من القنوات نفسها على يوتيوب، والأفلام من أرشيف الإنترنت وأفلام عربية من قنوات رسمية. مفيش محتوى مقرصن هنا.</div></div>';
     return h;
   }
@@ -494,7 +486,7 @@
     if (kind === "series" || kind === "pick") { location.replace("#/section/" + (kind === "series" ? "series" : "picks")); return '<div class="note">لحظة…</div>'; }
     if (!catalogReady()) {
       ensureCatalog(CATALOGS, render);
-      return '<div class="page-head"><h1>المكتبة</h1></div>' + catalogNote(catalogFailed());
+      return '<div class="page-head"><h1>أفلام</h1></div>' + catalogNote(catalogFailed());
     }
     var src = kind === "arabic" ? arabicFilms() : ALLITEMS();
     var list = src.filter(function (it) {
@@ -515,16 +507,15 @@
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
     });
-    var chips = [["all", "كل الأفلام"], ["arabic", "أفلام مصرية"], ["foreign", "أفلام أجنبية"], ["modern", "أفلام حديثة"], ["classic", "أفلام كلاسيكية"], ["sub", "مترجم"], ["doc", "وثائقي"]];
-    var extraChips = [["#/section/series", "مسلسلات"]];
-    if (PICKS.length) extraChips.push(["#/section/picks", "حلقات مختارة"]);
-    var h = '<div class="page-head"><h1>المكتبة</h1><div class="sub"><span>' + arabicFilms().length + ' فيلم مصري · ' + verifiedOnly(MODERN).length + ' فيلم حديث · ' + verifiedOnly(FILMS).length + ' فيلم كلاسيكي · ' + verifiedOnly(SERIES).length + ' مسلسل · ' + vEpisodes() + ' حلقة · من أرشيف الإنترنت وقنوات رسمية</span></div></div>';
+    var chips = [], extraChips = [];
+    var FILM_TITLES = { arabic: "أفلام مصرية", foreign: "أفلام أجنبية", modern: "أفلام حديثة", classic: "أفلام كلاسيكية", sub: "أفلام مترجمة", doc: "أفلام وثائقية" };
+    var h = '<div class="page-head"><h1>' + (FILM_TITLES[kind] || "أفلام") + '</h1><div class="sub"><span>' + arD(list.length) + ' فيلم · من قنوات رسمية وأرشيفات قانونية</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:14px">' + chips.map(function (c) {
       return '<a class="chip ' + (c[0] === kind ? "on" : "") + '" href="#/films' + (c[0] === "all" ? "" : "?k=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + extraChips.map(function (c) {
       return '<a class="chip" href="' + c[0] + '">' + c[1] + " ←</a>";
     }).join("") + "</div>";
-    if (kind === "modern") {
+    if (false) {
       var arN = MODERN.filter(function (x) { return modernRegion(x) === "ar"; }).length;
       var inN = MODERN.filter(function (x) { return modernRegion(x) === "intl"; }).length;
       var subs = [["all", "الكل (" + MODERN.length + ")"], ["ar", "عربي (" + arN + ")"], ["intl", "أجنبي (" + inN + ")"]];
@@ -532,7 +523,7 @@
         return '<a class="chip ' + (c[0] === region ? "on" : "") + '" href="#/films?k=modern' + (c[0] === "all" ? "" : "&r=" + c[0]) + '">' + c[1] + "</a>";
       }).join("") + "</div>";
     }
-    if (kind === "arabic" || kind === "modern") {
+    if (false) {
       var decs = [["all", "كل السنين"]];
       if (kind === "arabic") {
         var dCount = {}, noYearN = 0, totalA = 0;
@@ -895,7 +886,7 @@
     ["news", "قنوات إخبارية", "بث مباشر رسمي", "#04386F", "", "news"],
     ["arabic-films", "أفلام مصرية", "أفلام مصرية كاملة", "#01B1C3", "", "films"],
     ["foreign-films", "أفلام أجنبية", "أفلام عالمية ومترجمة", "#0A4C8F", "", "films"],
-    ["series-ar", "مسلسلات مصرية", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
+    ["series-ar", "مسلسلات", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
@@ -955,7 +946,7 @@
     if (key === "arabic-films") return { title: "أفلام مصرية", chs: [], items: arabicFilms() };
     if (key === "foreign-films") return { title: "أفلام أجنبية", chs: [], items: foreignFilms() };
     if (key === "series") return { title: "مسلسلات", chs: [], items: SERIES };
-    if (key === "series-ar") return { title: "مسلسلات مصرية", chs: [], items: seriesOf("ar"), origin: "ar" };
+    if (key === "series-ar") return { title: "مسلسلات", chs: [], items: seriesOf("ar"), origin: "ar" };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
@@ -994,7 +985,7 @@
     var cq = (parseHash().q || {}).c || "all";
     if (d.origin && cq !== "all") d.items = d.items.filter(function (x) { return seriesCountry(x)[0] === cq; });
     var h = '';
-    if (d.origin) {
+    if (false) {
       var cs = seriesCountries(d.origin);
       if (cs.length > 1) {
         h += '<div class="chips wrap-chips" style="margin-top:12px">' +
