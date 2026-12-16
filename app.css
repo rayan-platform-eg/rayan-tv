@@ -773,3 +773,10 @@ body.has-mini{padding-bottom:calc(var(--tabbar-h) + 76px + env(safe-area-inset-b
 .tr-card .poster{position:relative;aspect-ratio:2/3;background-size:cover;background-position:center;background-color:rgba(4,56,111,.08)}
 .tr-card .p-body{position:static;inset:auto;padding:10px;background:var(--surface)}
 .tr-card .p-title{color:inherit;text-shadow:none;min-height:auto;max-height:none}
+
+/* وضوح أعلى للنصوص الصغيرة فوق البوسترات + ذهبي أفتح في الوضع الليلي */
+.p-card .p-sub{color:rgba(255,255,255,.92);text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.p-card .p-title{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.p-card .p-badge{background:rgba(6,20,38,.82);color:#fff}
+html[data-theme="dark"]{--gold:#FFD25C}
+.toast button{color:#FFD25C}
