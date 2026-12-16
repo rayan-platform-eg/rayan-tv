@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "458";
+  var VER = "459";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1032,6 +1032,26 @@
       var hideChip = '<div class="chips wrap-chips" style="margin-top:12px"><a class="chip ' + (hideBad ? "on" : "") + '" href="#" data-hidebad="1">' +
         (hideBad ? "بيخفي اللي مش بيشتغل عندك (" + arD(badN) + ") — رجّعهم" : "اخفِ اللي مش بيشتغل عندي (" + arD(badN) + ")") + "</a></div>";
     } else { var hideChip = ""; }
+    var amrTiles = "";
+    if (key === "amr-diab") {
+      var ag = (parseHash().q || {}).g || "";
+      var AGRP = [["clip", "كليبات"], ["live", "حفلات"], ["single", "سنجل"], ["song", "أغاني"], ["ad", "إعلانات"]];
+      var acount = {};
+      d.items.forEach(function (x) { acount[x.grp] = (acount[x.grp] || 0) + 1; });
+      if (ag) {
+        d.items = d.items.filter(function (x) { return x.grp === ag; });
+        var lbl = AGRP.filter(function (g) { return g[0] === ag; })[0];
+        if (lbl) d.title = "عمرو دياب · " + lbl[1];
+      } else {
+        amrTiles = '<div class="sec-grid stagger" style="margin-top:14px">' + AGRP.filter(function (g) { return acount[g[0]]; }).map(function (g) {
+          return '<a class="sec-big" href="#/section/amr-diab?g=' + g[0] + '" style="--sc:#B3123C">' +
+            '<span class="sb-ico">' + ico("music") + '</span>' +
+            '<span class="sb-name">' + g[1] + '</span>' +
+            '<span class="sb-n">' + arD(acount[g[0]]) + ' عنوان</span></a>';
+        }).join("") + "</div>";
+        d.items = [];
+      }
+    }
     var playsFolder = "";
     if (key === "plays") {
       var pg = (parseHash().q || {}).g || "";
@@ -1049,7 +1069,7 @@
     }
     h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
-      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + hideChip + playsFolder;
+      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + hideChip + playsFolder + amrTiles;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length) {
