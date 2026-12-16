@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "489";
+  var VER = "490";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -354,7 +354,9 @@
     var list = CHANNELS.filter(function (c) { return matchesChannelCat(c, cat); });
     var recorded = list.filter(function (c) { return c.recorded; }).length;
     var offN = list.filter(function (c) { return c.offline; }).length;
-    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(list.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' · ' + arD(list.length - recorded - offN) + ' مباشر' + (offN ? ' · ' + arD(offN) + ' غير متاحة الآن' : '') + (recorded ? ' · ' + arD(recorded) + ' مسجّلة' : '') + '</span></div></div>';
+    var liveAll = ALLCH.filter(function (c) { return c.live !== false && !c.offline; }).length;
+    var offAll = ALLCH.filter(function (c) { return c.offline; }).length;
+    var h = '<div class="page-head"><h1>القنوات</h1><div class="sub"><span>' + plural(ALLCH.length, "قناة واحدة", "قناتان", "قنوات", "قناة") + ' · ' + arD(liveAll) + ' مباشر' + (offAll ? ' · ' + arD(offAll) + ' غير متاحة الآن' : '') + (list.length !== ALLCH.length ? ' · بتشوف ' + arD(list.length) : '') + '</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:12px">' + CATS.filter(function (c) {
       return c[0] === "all" || CHANNELS.some(function (x) { return matchesChannelCat(x, c[0]); });
     }).map(function (c) {
