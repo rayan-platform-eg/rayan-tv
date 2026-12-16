@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "448";
+  var VER = "449";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -590,6 +590,13 @@
       '<p style="margin-top:8px">' + esc(b.blockedReason || "بنحاول نجيب نسخة قانونية شغالة من صاحب الحق، وبنراجعها قبل ما تنزل.") + '</p>' +
       '<div class="pl-off-btns"><a class="btn btn-solid" href="#/films">رجّعني للمكتبة</a></div></div>';
   }
+  function itemMeta(it) {
+    var parts = [];
+    if (!it.noYear && it.year) parts.push(esc(it.year));
+    if (it.kind !== "play" && it.genre) parts.push(esc(it.genre));
+    if (it.dur) parts.push(fmtDur(it.dur));
+    return parts.map(function (m) { return "<span>·</span><span>" + m + "</span>"; }).join("");
+  }
   function viewItem(id) {
     if (!itemById(id)) {
       var b = blockedItem(id);
@@ -638,8 +645,7 @@
     h += '<div class="page-head"><h1>' + esc(it.ar) + "</h1>" +
       (it.en && it.en !== it.ar ? '<div class="en-line" dir="ltr">' + esc(it.en) + "</div>" : "") +
       '<div class="sub"><span class="pill">' + (it.kind === "play" ? "مسرحية" : it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : it.kind === "episode" ? "حلقة تلفزيونية" : "فيلم") + "</span>" +
-      "<span>" + esc(it.year) + "</span><span>·</span><span>" + esc(it.genre) + "</span>" +
-      (it.dur ? "<span>·</span><span>" + fmtDur(it.dur) + "</span>" : "") + "</div></div>";
+      itemMeta(it) + "</div></div>";
     if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3><p>جرّب تفتحه على يوتيوب أو ارجع للقائمة.</p><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
     h += (yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
       '<div class="actions">' +
