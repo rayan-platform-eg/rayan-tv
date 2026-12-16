@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "460";
+  var VER = "461";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1035,7 +1035,7 @@
     var amrTiles = "";
     if (key === "amr-diab") {
       var ag = (parseHash().q || {}).g || "";
-      var AGRP = [["clip", "كليبات"], ["live", "حفلات"], ["single", "سنجل"], ["song", "أغاني"], ["ad", "إعلانات"]];
+      var AGRP = [["clip", "كليبات"], ["live", "حفلات"], ["single", "سنجل"], ["song", "أغاني"], ["ad", "إعلانات"], ["frag", "مقاطع"]];
       var acount = {};
       d.items.forEach(function (x) { acount[x.grp] = (acount[x.grp] || 0) + 1; });
       if (ag) {
