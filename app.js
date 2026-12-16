@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "498";
+  var VER = "499";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1457,6 +1457,17 @@
     setTab(seg[0] || "home");
     setBack(seg[0] || "");
     bind();
+    paintCacheVer();
+  }
+  function paintCacheVer() {
+    var el = document.getElementById("cacheVer");
+    if (!el || !window.caches || !caches.keys) return;
+    caches.keys().then(function (ks) {
+      var mine = ks.filter(function (k) { return /^sahra-v/.test(k); }).sort().pop() || "—";
+      window.__CACHE = mine;
+      var e2 = document.getElementById("cacheVer");
+      if (e2) e2.textContent = mine;
+    }).catch(function () {});
   }
   var ROOTS = ["", "sections"];
   function setBack(seg) {
