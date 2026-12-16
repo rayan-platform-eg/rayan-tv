@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "450";
+  var VER = "451";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -226,7 +226,7 @@
     var off = !!ch.offline;
     return '<a class="ch-card' + (off ? " is-off" : "") + '" href="#/channel/' + ch.id + '">' + logo(ch) +
       '<div class="ch-name">' + esc(ch.name) + "</div>" +
-      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>غير متاحة' : '<i class="live-dot"></i>مباشر') +
+      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>' + (ch.pending ? "البث لم يبدأ بعد" : "غير متاحة") : '<i class="live-dot"></i>مباشر') +
       (ch.catName ? " · " + esc(ch.catName) : "") + "</div></a>";
   }
   function chTile(ch) {
@@ -313,7 +313,7 @@
       }).join("") + "</div>" +
       '<div class="live-count">المتوفر على المنصة: ' + displayedTitleCount() + " · " + arD(CHANNELS.length) + " قناة</div>" +
       '<a class="live-count" href="#/status">آخر تحديث: ' + esc(lastUpdTxt()) + " · حالة المنصة</a></section>";
-    h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بثّها رسمي من القنوات نفسها على يوتيوب، والأفلام من أرشيف الإنترنت وأفلام عربية من قنوات رسمية. مفيش محتوى مقرصن هنا.</div></div>';
+    h += '<div class="wrap" style="margin-top:26px"><div class="note">كل القنوات بثّها رسمي من القنوات نفسها على يوتيوب. المسرحيات والأفلام من نسخ متاحة على يوتيوب وأرشيف الإنترنت.</div></div>';
     return h;
   }
 
@@ -369,8 +369,8 @@
     var ch = chById(id);
     if (!ch) return notFound();
     LASTCH = id;
-    if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>غير متاحة الآن</h2>' +
-      '<p>' + esc(ch.name) + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
+    if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>' + (ch.pending ? "البث لم يبدأ بعد" : "غير متاحة الآن") + '</h2>' +
+      '<p>' + esc(ch.name) + (ch.pending ? " · القناة جديدة، أول ما البث يبدأ هيتفتح هنا لوحده" : "") + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
     var useLive = !!(LIVE_EMBED && ch.liveEmbed && ch.yid && !ch.recorded);
     var src = useLive ? ytLiveUrl(ch, "autoplay=1") : ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
