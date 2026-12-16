@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "418";
+  var VER = "419";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -366,7 +366,8 @@
     LASTCH = id;
     if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>غير متاحة الآن</h2>' +
       '<p>' + esc(ch.name) + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
-    var src = ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
+    var useLive = !!(ch.yid && !ch.recorded);
+    var src = useLive ? ytLiveUrl(ch, "autoplay=1") : ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
     var force = (parseHash().q || {}).force === "1";
     if (ch.offline && !force) {
@@ -381,6 +382,7 @@
         '<a class="btn btn-soft" href="#/channel/' + ch.id + '?force=1">شغّل على أي حال</a>' +
         '</div></div>';
     }
+    var liveFb = (useLive && ch.vid) ? '<div class="note" style="margin-top:8px"><a href="#" data-livefb="' + ch.vid + '">الفيديو مش شغال؟ جرّب النسخة المثبتة من البث</a></div>' : "";
     var recNote = ch.recorded ? '<div class="note" style="margin-top:10px">القناة مش بتبثّ مباشر على يوتيوب دلوقتي، فبنعرض آخر فيديو رسمي كامل من قناتها الرسمية.</div>' : "";
     var h = '<div class="pl-stage" id="plStage">' +
       (poster ? '<div class="pl-poster" style="background-image:url(\'' + poster + '\')"></div>' : '') +
@@ -396,6 +398,7 @@
       '</div>' +
       '<div class="pl-nav-fs" id="plFsNav"><a class="btn btn-soft" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">القناة التالية ›</a></div>' +
       '</div>';
+    h += liveFb;
     h += recNote;
     h += '<div class="pl-info">' +
       '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "غير متاحة الآن" : (ch.recorded ? "مسجّلة" : "بث مباشر")) + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
@@ -1465,6 +1468,17 @@
     var q = "rel=0&playsinline=1&origin=" + encodeURIComponent(location.origin) + (wantHQ() ? "&vq=hd1080" : "");
     return "https://www.youtube.com/embed/" + vid + "?" + q + (extra ? "&" + extra : "");
   }
+  function ytLiveUrl(ch, extra) {
+    var q = "rel=0&playsinline=1&origin=" + encodeURIComponent(location.origin) + (wantHQ() ? "&vq=hd1080" : "");
+    return "https://www.youtube.com/embed/live_stream?channel=" + encodeURIComponent(ch.yid) + "&" + q + (extra ? "&" + extra : "");
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("[data-livefb]") : null;
+    if (!a) return;
+    e.preventDefault();
+    var fr = document.querySelector("#plStage iframe.pl-video");
+    if (fr) fr.src = ytUrl(a.getAttribute("data-livefb"), "autoplay=1&enablejsapi=1");
+  });
   function boostQuality(pl) {
     if (!pl || !wantHQ()) return;
     try { pl.setPlaybackQualityRange && pl.setPlaybackQualityRange("hd1080", "highres"); } catch (e) {}
