@@ -767,3 +767,9 @@ body.has-mini{padding-bottom:calc(var(--tabbar-h) + 76px + env(safe-area-inset-b
 .btn.danger,.btn.btn-soft.danger{color:#B3123C}
 .tr-card .tr-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .tr-card .tr-acts .btn{font-size:12px;padding:7px 10px}
+
+/* بطاقة المحذوفات: صورة فوق والنص والأزرار تحتها */
+.tr-card{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r-lg);overflow:hidden}
+.tr-card .poster{position:relative;aspect-ratio:2/3;background-size:cover;background-position:center;background-color:rgba(4,56,111,.08)}
+.tr-card .p-body{position:static;inset:auto;padding:10px;background:var(--surface)}
+.tr-card .p-title{color:inherit;text-shadow:none;min-height:auto;max-height:none}
