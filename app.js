@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "465";
+  var VER = "466";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1075,7 +1075,7 @@
       (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + hideChip + playsFolder + amrTiles;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
-    if (!d.chs.length && !d.items.length) {
+    if (!d.chs.length && !d.items.length && !amrTiles) {
       h += '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>القسم ده فاضي دلوقتي</h3>' +
         '<p>' + (key === "arabic-films"
           ? "مفيش فيلم عربي متاح من مصدر رسمي في القسم ده دلوقتي."
