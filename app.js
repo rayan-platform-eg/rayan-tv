@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "419";
+  var VER = "420";
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -366,7 +366,7 @@
     LASTCH = id;
     if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>غير متاحة الآن</h2>' +
       '<p>' + esc(ch.name) + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
-    var useLive = !!(ch.yid && !ch.recorded);
+    var useLive = !!(ch.liveEmbed && ch.yid && !ch.recorded);
     var src = useLive ? ytLiveUrl(ch, "autoplay=1") : ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
     var force = (parseHash().q || {}).force === "1";
