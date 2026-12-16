@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "456";
+  var VER = "457";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -19,12 +19,12 @@
     });
   }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
-  var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), OFFICIAL_FILMS = verifiedOnly(DATA.officialFilms), OFFICIAL_TV = verifiedOnly(DATA.officialTv), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), PLAYS = verifiedOnly(DATA.plays), LIVECH = DATA.livech || [];
-  var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js", plays: "d-plays.js" };
-  var SECFIELD = { modern: "modern", classic: "films", series: "series", plays: "plays" };
+  var OFFICIAL_DOCS = verifiedOnly(DATA.officialDocs), OFFICIAL_FILMS = verifiedOnly(DATA.officialFilms), OFFICIAL_TV = verifiedOnly(DATA.officialTv), CHANNELS = ALLCH.filter(function (c) { return c.live !== false && c.geo === "verified"; }), FILMS = verifiedOnly(DATA.films), SERIES = verifiedOnly(DATA.series), PICKS = verifiedOnly(DATA.picks), MODERN = verifiedOnly(DATA.modern), ARABIC = verifiedOnly(DATA.arabic), SUBBED = verifiedOnly(DATA.subtitled), PLAYS = verifiedOnly(DATA.plays), AMR = verifiedOnly(DATA.amr), LIVECH = DATA.livech || [];
+  var SECFILES = { modern: "d-modern.js", classic: "d-classic.js", series: "d-series.js", plays: "d-plays.js", amr: "d-amr.js" };
+  var SECFIELD = { modern: "modern", classic: "films", series: "series", plays: "plays", amr: "amr" };
   function secField(k) { return SECFIELD[k] || k; }
   var SECSTATE = {};
-  var CATALOGS = ["modern", "classic", "series", "plays"];
+  var CATALOGS = ["modern", "classic", "series", "plays", "amr"];
   function catalogReady(keys) { return (keys || CATALOGS).every(function (k) { return !!DATA[secField(k)]; }); }
   function catalogFailed(keys) { return (keys || CATALOGS).some(function (k) { return SECSTATE[k] === "failed"; }); }
   function catalogNote(failed) {
@@ -39,7 +39,7 @@
   }
   function displayedTitleCount() { return catalogReady() ? arD(ALLITEMS().length) + ' عنوان معروض' : (catalogFailed() ? 'إجمالي العناوين غير متاح' : 'بيتحسب إجمالي العناوين…'); }
 
-  function syncVars() { FILMS = verifiedOnly(DATA.films || FILMS); MODERN = verifiedOnly(DATA.modern || MODERN); SERIES = verifiedOnly(DATA.series || SERIES); PLAYS = verifiedOnly(DATA.plays || PLAYS); ARABIC = verifiedOnly(DATA.arabic || ARABIC); SUBBED = verifiedOnly(DATA.subtitled || SUBBED); }
+  function syncVars() { FILMS = verifiedOnly(DATA.films || FILMS); MODERN = verifiedOnly(DATA.modern || MODERN); SERIES = verifiedOnly(DATA.series || SERIES); PLAYS = verifiedOnly(DATA.plays || PLAYS); AMR = verifiedOnly(DATA.amr || AMR); ARABIC = verifiedOnly(DATA.arabic || ARABIC); SUBBED = verifiedOnly(DATA.subtitled || SUBBED); }
   function needSection(key, cb) {
     if (DATA[secField(key)]) { syncVars(); if (cb) cb(); return true; }
     if (SECSTATE[key] === "done") { syncVars(); if (cb) cb(); return true; }
@@ -70,7 +70,7 @@
   }
   function filmsOnly(list) { return list.filter(function (i) { return i.kind === "film"; }); }
   function ALLITEMS() {
-    var raw = ARABIC.concat(MODERN, FILMS, SERIES, PLAYS, PICKS, SUBBED, OFFICIAL_DOCS, OFFICIAL_FILMS, OFFICIAL_TV), out = [], seen = {};
+    var raw = ARABIC.concat(MODERN, FILMS, SERIES, PLAYS, AMR, PICKS, SUBBED, OFFICIAL_DOCS, OFFICIAL_FILMS, OFFICIAL_TV), out = [], seen = {};
     for (var i = 0; i < raw.length; i++) {
       var it = raw[i];
       if (!it || seen[it.id]) continue;
@@ -274,7 +274,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "plays", "news", "mbc-comedy"];
+  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "plays", "amr-diab", "news", "mbc-comedy"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -696,6 +696,7 @@
     collapse: '<path d="M9 4v5H4M15 20v-5h5M15 4v5h5M9 20v-5H4"/>',
     antenna: '<path d="M12 12.5v8"/><path d="M8.5 20.5h7"/><path d="M12 12.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M5.5 3.5 9 7M18.5 3.5 15 7"/>',
     filmsEmpty: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18M8.5 5v4.5M15.5 5v4.5"/>',
+    music: '<circle cx="7" cy="17" r="3"/><circle cx="18" cy="15" r="3"/><path d="M10 17V6l11-2v11"/>',
     comedy: '<circle cx="12" cy="12" r="8.5"/><path d="M8.6 9.3h.01M15.4 9.3h.01"/><path d="M8 14.2a4.6 4.6 0 0 0 8 0"/>',
     theatre: '<path d="M4 5.5h7v6.5a3.5 3.5 0 0 1-7 0z"/><path d="M13 5.5h7v6.5a3.5 3.5 0 0 1-7 0z"/><path d="M6.4 9h.01M8.8 9h.01M15.4 9h.01M17.8 9h.01"/><path d="M6.2 15.8c1.6 1.4 3.6 1.4 5.2 0M14.6 15.8c1.6 1.4 3.6 1.4 5.2 0"/>'
   };
@@ -909,6 +910,7 @@
     ["series-ar", "مسلسلات", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["plays", "مسرحيات", "مسرحيات مصرية كاملة", "#7C3AED", "", "theatre"],
     ["mbc-comedy", "MBC مصر كوميدي", "قناة كوميديا مصرية", "#C8102E", "", "comedy"],
+    ["amr-diab", "عمرو دياب", "كليبات عمرو دياب الرسمية", "#B3123C", "", "music"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
@@ -962,6 +964,7 @@
     if (key === "arabic-films" || key === "foreign-films" || key === "docs") return ["modern", "classic"];
     if (key === "series" || key === "series-ar" || key === "picks") return ["series"];
     if (key === "plays") return ["plays"];
+    if (key === "amr-diab") return ["amr"];
     return [];
   }
   function sectionData(key) {
@@ -972,6 +975,7 @@
     if (key === "series-ar") return { title: "مسلسلات", chs: [], items: seriesOf("ar"), origin: "ar" };
     if (key === "plays") return { title: "مسرحيات", chs: [], items: PLAYS };
     if (key === "mbc-comedy") return { title: "MBC مصر كوميدي", chs: ALLCH.filter(function (c) { return c.id === "mbc-comedy"; }), items: [] };
+    if (key === "amr-diab") return { title: "عمرو دياب", chs: [], items: AMR };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
