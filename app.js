@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "471";
+  var VER = "472";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1535,6 +1535,9 @@
               mountPlayer(host, vid, Object.assign({}, opts, { nocookie: true }));
               return;
             }
+            var dmIt = null;
+            try { dmIt = (ALLITEMS() || []).filter(function (x) { return x.id === opts.itemId; })[0]; } catch (e2) {}
+            if (dmIt && dmIt.dm) { try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (e3) {} host.innerHTML = ""; mountPlayer(host, "dm:" + dmIt.dm, { autoplay: true }); return; }
             markEmbBad(opts.itemId, code);
             showEmbedBlock(code);
             try { toast("الفيديو ده مش بيشتغل جوه الموقع — جرّب تفتحه على يوتيوب"); } catch (er) {}
