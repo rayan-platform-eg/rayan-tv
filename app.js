@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "451";
+  var VER = "452";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -234,7 +234,7 @@
     return '<a class="ch-tile' + (off ? " is-off" : "") + '" href="#/channel/' + ch.id + '">' + logo(ch) +
       '<div class="ch-tile-body">' + (ch.num ? '<div class="ch-num">' + ch.num + "</div>" : "") +
       '<div class="ch-name">' + esc(ch.name) + "</div>" +
-      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>غير متاحة' : '<i class="live-dot"></i>مباشر') +
+      '<div class="ch-meta">' + (off ? '<i class="off-dot"></i>' + (ch.pending ? "البث لم يبدأ بعد" : "غير متاحة") : '<i class="live-dot"></i>مباشر') +
       (ch.catName ? " · " + esc(ch.catName) : "") + "</div></div></a>";
   }
   function smallPoster(u) {
