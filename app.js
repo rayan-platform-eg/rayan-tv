@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "449";
+  var VER = "450";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -147,7 +147,7 @@
 
   /* ---------------- helpers ---------------- */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function chById(id) { for (var i = 0; i < CHANNELS.length; i++) if (CHANNELS[i].id === id) return CHANNELS[i]; return null; }
+  function chById(id) { for (var i = 0; i < ALLCH.length; i++) if (ALLCH[i].id === id) return ALLCH[i]; for (var j = 0; j < CHANNELS.length; j++) if (CHANNELS[j].id === id) return CHANNELS[j]; return null; }
   function itemById(id) { var A = ALLITEMS(); for (var i = 0; i < A.length; i++) if (A[i].id === id) return A[i]; return null; }
   var ARD = "٠١٢٣٤٥٦٧٨٩";
   function arD(x) { return String(x).replace(/[0-9]/g, function (d) { return ARD[+d]; }); }
@@ -274,7 +274,7 @@
   }
 
   /* ---------------- views ---------------- */
-  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "plays", "news"];
+  var HOME_SECS = ["arabic-films", "foreign-films", "series-ar", "plays", "news", "mbc-comedy"];
   function homeSecs() {
     var chTxt = function (n) { return plural(n, "قناة واحدة", "قناتان", "قنوات", "قناة"); };
     var itTxt = function (n) { return plural(n, "عنوان واحد", "عنوانان", "عناوين", "عنوان"); };
@@ -696,6 +696,7 @@
     collapse: '<path d="M9 4v5H4M15 20v-5h5M15 4v5h5M9 20v-5H4"/>',
     antenna: '<path d="M12 12.5v8"/><path d="M8.5 20.5h7"/><path d="M12 12.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M5.5 3.5 9 7M18.5 3.5 15 7"/>',
     filmsEmpty: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18M8.5 5v4.5M15.5 5v4.5"/>',
+    comedy: '<circle cx="12" cy="12" r="8.5"/><path d="M8.6 9.3h.01M15.4 9.3h.01"/><path d="M8 14.2a4.6 4.6 0 0 0 8 0"/>',
     theatre: '<path d="M4 5.5h7v6.5a3.5 3.5 0 0 1-7 0z"/><path d="M13 5.5h7v6.5a3.5 3.5 0 0 1-7 0z"/><path d="M6.4 9h.01M8.8 9h.01M15.4 9h.01M17.8 9h.01"/><path d="M6.2 15.8c1.6 1.4 3.6 1.4 5.2 0M14.6 15.8c1.6 1.4 3.6 1.4 5.2 0"/>'
   };
   function ico(name) {
@@ -907,6 +908,7 @@
     ["foreign-films", "أفلام أجنبية", "أفلام عالمية ومترجمة", "#0A4C8F", "", "films"],
     ["series-ar", "مسلسلات", "مسلسلات بمواسمها وحلقاتها", "#018A9A", "", "series"],
     ["plays", "مسرحيات", "مسرحيات مصرية كاملة", "#7C3AED", "", "theatre"],
+    ["mbc-comedy", "MBC مصر كوميدي", "قناة كوميديا مصرية", "#C8102E", "", "comedy"],
     ["religion", "ديني", "قنوات قرآنية رسمية", "#0B6E5F", "", "religion"],
     ["sport", "رياضة", "قنوات رياضية رسمية", "#022A55", "", "sport"]
   ];
@@ -969,6 +971,7 @@
     if (key === "series") return { title: "مسلسلات", chs: [], items: SERIES };
     if (key === "series-ar") return { title: "مسلسلات", chs: [], items: seriesOf("ar"), origin: "ar" };
     if (key === "plays") return { title: "مسرحيات", chs: [], items: PLAYS };
+    if (key === "mbc-comedy") return { title: "MBC مصر كوميدي", chs: ALLCH.filter(function (c) { return c.id === "mbc-comedy"; }), items: [] };
     if (key === "picks") return { title: "حلقات مختارة", chs: [], items: PICKS };
     if (key === "docs") return { title: "وثائقي", chs: channelsOf("doc"), items: OFFICIAL_DOCS.concat(dedupe(FILMS.concat(MODERN)).filter(function (i) { return i.kind === "film" && i.genre === "وثائقي"; })) };
     if (key === "religion") return { title: "ديني", chs: channelsOf("religion"), items: [] };
@@ -1017,9 +1020,24 @@
           }).join("") + "</div>";
       }
     }
+    var playsFolder = "";
+    if (key === "plays") {
+      var pg = (parseHash().q || {}).g || "";
+      var masrPlays = d.items.filter(function (x) { return x.srcName === "مسرح مصر"; });
+      var otherPlays = d.items.filter(function (x) { return x.srcName !== "مسرح مصر"; });
+      if (pg === "masr") {
+        d.items = masrPlays; d.title = "مسرح مصر";
+      } else {
+        d.items = otherPlays;
+        playsFolder = '<div class="sec-grid stagger" style="margin-top:14px"><a class="sec-big" href="#/section/plays?g=masr" style="--sc:#7C3AED">' +
+          '<span class="sb-ico">' + ico("theatre") + '</span>' +
+          '<span class="sb-name">مسرح مصر</span>' +
+          '<span class="sb-n">' + arD(masrPlays.length) + ' مسرحية</span></a></div>';
+      }
+    }
     h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
-      (d.items.length ? d.items.length + " عنوان" : "") + "</span></div></div>";
+      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + playsFolder;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length) {
