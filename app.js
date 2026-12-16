@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "452";
+  var VER = "455";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -646,7 +646,7 @@
       (it.en && it.en !== it.ar ? '<div class="en-line" dir="ltr">' + esc(it.en) + "</div>" : "") +
       '<div class="sub"><span class="pill">' + (it.kind === "play" ? "مسرحية" : it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : it.kind === "episode" ? "حلقة تلفزيونية" : "فيلم") + "</span>" +
       itemMeta(it) + "</div></div>";
-    if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>يوتيوب رافض التشغيل على الشبكة دي</h3><p>جرّب تفتحه على يوتيوب أو ارجع للقائمة.</p><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
+    if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>الفيديو ده مش بيشتغل جوه الموقع</h3><p>ممكن صاحب الفيديو مانع التضمين، أو الشبكة اللي انت عليها. جرّب تفتحه على يوتيوب.</p><div class="pb-code"></div><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><button class="btn btn-soft" id="pbAlt">جرّب مشغل بديل</button><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
     h += (yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
       '<div class="actions">' +
       (yt ? "" : '<button class="btn btn-soft" id="restartBtn">من الأول</button>') +
@@ -1020,6 +1020,14 @@
           }).join("") + "</div>";
       }
     }
+    var badMap = read("embbad", {});
+    var badN = d.items.filter(function (x) { return badMap[x.id]; }).length;
+    var hideBad = !!read("hidebad", false);
+    if (badN) {
+      if (hideBad) d.items = d.items.filter(function (x) { return !badMap[x.id]; });
+      var hideChip = '<div class="chips wrap-chips" style="margin-top:12px"><a class="chip ' + (hideBad ? "on" : "") + '" href="#" data-hidebad="1">' +
+        (hideBad ? "بيخفي اللي مش بيشتغل عندك (" + arD(badN) + ") — رجّعهم" : "اخفِ اللي مش بيشتغل عندي (" + arD(badN) + ")") + "</a></div>";
+    } else { var hideChip = ""; }
     var playsFolder = "";
     if (key === "plays") {
       var pg = (parseHash().q || {}).g || "";
@@ -1037,7 +1045,7 @@
     }
     h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
-      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + playsFolder;
+      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + hideChip + playsFolder;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length) {
@@ -1453,6 +1461,16 @@
     });
     return ytReady;
   }
+  function markEmbBad(itemId, code) {
+    try { if (!itemId) return; var m = read("embbad", {}); m[itemId] = { c: code || 0, t: Date.now() }; write("embbad", m); } catch (e) {}
+  }
+  function showEmbedBlock(code) {
+    var pb = document.getElementById("pblock");
+    if (!pb) return;
+    pb.hidden = false;
+    var d = pb.querySelector(".pb-code");
+    if (d) d.textContent = code ? "كود الخطأ: " + code : "";
+  }
   function mountPlayer(host, vid, opts) {
     if (!host || !vid) return;
     opts = opts || {};
@@ -1463,6 +1481,7 @@
       if (start > 5) pv.start = start;
       players[host.id] = new window.YT.Player(host, {
         videoId: vid,
+        host: opts.nocookie ? "https://www.youtube-nocookie.com" : undefined,
         playerVars: pv,
         events: {
           onReady: function (e) {
@@ -1470,7 +1489,20 @@
             try { if (S.speed && S.speed !== 1) e.target.setPlaybackRate(S.speed); } catch (err) {}
           },
           onStateChange: function (e) { if (e.data === 1) { window.__PLAYED = 1; } if (e.data === 0 && opts.onEnded) opts.onEnded(); },
-          onError: function () { window.__PLAYED = 0; try { toast('الفيديو مش متاح على الشبكة دي — جرّب قناة تانية'); } catch (er) {} }
+          onError: function (e) {
+            window.__PLAYED = 0;
+            var code = e && e.data;
+            if (!opts.nocookie) {
+              /* first failure: retry once on youtube-nocookie before telling the viewer anything */
+              try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (er) {}
+              try { host.innerHTML = ""; } catch (er) {}
+              mountPlayer(host, vid, Object.assign({}, opts, { nocookie: true }));
+              return;
+            }
+            markEmbBad(opts.itemId, code);
+            showEmbedBlock(code);
+            try { toast("الفيديو ده مش بيشتغل جوه الموقع — جرّب تفتحه على يوتيوب"); } catch (er) {}
+          }
         }
       });
     };
@@ -1571,6 +1603,28 @@
       if (Date.now() - t0 > 6500) { clearInterval(tick); fail(); }
     }, 700);
   }
+  document.addEventListener("click", function (e) {
+    var alt = e.target && e.target.closest ? e.target.closest("#pbAlt") : null;
+    if (alt) {
+      var tp = document.querySelector("#plStage .pl-tap") || document.getElementById("tapPlay");
+      var host = document.getElementById("ytHost");
+      var vid = (tp && tp.getAttribute("data-vid")) || (window.__LASTVID || "");
+      if (host && vid) {
+        try { if (players["ytHost"] && players["ytHost"].destroy) players["ytHost"].destroy(); } catch (er) {}
+        host.innerHTML = "";
+        var pb = document.getElementById("pblock"); if (pb) pb.hidden = true;
+        mountPlayer(host, vid, { autoplay: true, fastQ: true, nocookie: true, itemId: window.__LASTITEM || "" });
+      }
+      return;
+    }
+    var hb = e.target && e.target.closest ? e.target.closest("[data-hidebad]") : null;
+    if (hb) {
+      e.preventDefault();
+      write("hidebad", !read("hidebad", false));
+      render();
+      return;
+    }
+  });
   function guardMedia() {
     var wrap = document.querySelector(".player-wrap, .pl-stage");
     if (!wrap) return;
@@ -1596,8 +1650,9 @@
       var wrap = tp.parentNode;
       wrap.innerHTML = '<div id="ytHost" class="lc-host"></div>';
       var nxt = tp.getAttribute("data-next");
-      mountPlayer(document.getElementById("ytHost"), vid, { autoplay: true, start: start, fastQ: true,
+      mountPlayer(document.getElementById("ytHost"), vid, { autoplay: true, start: start, fastQ: true, itemId: itemId,
         onEnded: function () { if (S.autoplayNext && nxt) location.hash = nxt; } });
+      window.__LASTVID = vid; window.__LASTITEM = itemId || "";
       if (itemId) trackPos("ytHost", itemId);
       watchPlayer(".player-wrap", vid, itemId || vid);
     };
