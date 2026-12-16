@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "475";
+  var VER = "477";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1223,6 +1223,7 @@
   function viewSettings() {
     ensureCatalog(CATALOGS, render);
     var h = '<div class="page-head"><h1>الإعدادات</h1><div class="sub"><span>كل خيار هنا بيشتغل فعلًا وبيفضل محفوظ</span></div></div>';
+    h += '<div class="set-group"><h2>المكتبة</h2><a class="set-row" href="#/trash" style="display:block;padding:12px 0;font-weight:700">المحذوفات — استرجاع أي حاجة حذفتها</a></div>';
     h += '<div class="set-group"><h2>المشاهدة</h2>' +
       optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
       optRow("سرعة التشغيل", "بتتطبق على كل مشغل بيفتح بعد كده", [["0.75", "×٠٫٧٥"], ["1", "عادي"], ["1.25", "×١٫٢٥"], ["1.5", "×١٫٥"], ["2", "×٢"]], String(S.speed), "speed") +
@@ -1441,6 +1442,7 @@
     else if (seg[0] === "rcv") h = viewRcv(seg[1]);
     else if (seg[0] === "settings") h = viewSettings();
     else if (seg[0] === "status") h = viewStatus();
+    else if (seg[0] === "trash") h = viewTrash();
     else h = notFound();
     app.innerHTML = h;
     toArDigits(app);
@@ -1932,6 +1934,185 @@
   results.addEventListener("click", function (e) { if (e.target.closest("a")) closeSearch(); });
 
   /* ---------------- boot ---------------- */
+  /* ---------------- حذف / نقل / تحديد متعدد ---------------- */
+  var MOVSEC = [
+    ["arabic-films", "أفلام مصرية"], ["foreign-films", "أفلام أجنبية"],
+    ["series", "مسلسلات"], ["plays", "مسرحيات"], ["amr-diab", "عمرو دياب"],
+    ["docs", "وثائقي"], ["picks", "حلقات مختارة"]
+  ];
+  function delMap() { return read("del", {}); }
+  function movMap() { return read("mov", {}); }
+  function itemById(id) {
+    var a = ALLITEMS();
+    for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i];
+    return null;
+  }
+  function applyOverrides(key, items) {
+    var del = delMap(), mov = movMap(), out = [], seen = {};
+    (items || []).forEach(function (x) {
+      if (!x || del[x.id]) return;
+      if (mov[x.id] && mov[x.id] !== key) return;
+      out.push(x); seen[x.id] = 1;
+    });
+    if (key) {
+      ALLITEMS().forEach(function (x) {
+        if (mov[x.id] === key && !del[x.id] && !seen[x.id]) { out.push(x); seen[x.id] = 1; }
+      });
+    }
+    return out;
+  }
+  var _sectionDataOrig = sectionData;
+  sectionData = function (key) {
+    var d = _sectionDataOrig(key);
+    if (d && d.items) d.items = applyOverrides(key, d.items);
+    return d;
+  };
+  function trashItem(id) {
+    var it = itemById(id);
+    if (!it) return false;
+    var del = delMap();
+    del[id] = { at: Date.now(), snap: { id: it.id, ar: it.ar, en: it.en, year: it.year, poster: it.poster, kind: it.kind, genre: it.genre, yt: it.yt, dm: it.dm, dur: it.dur } };
+    write("del", del);
+    var mov = movMap(); if (mov[id]) { delete mov[id]; write("mov", mov); }
+    return true;
+  }
+  function restoreItem(id) { var del = delMap(); delete del[id]; write("del", del); }
+  function purgeItem(id) { restoreItem(id); }
+  function moveItem(id, key) {
+    var mov = movMap(); mov[id] = key; write("mov", mov);
+    var del = delMap(); if (del[id]) { delete del[id]; write("del", del); }
+  }
+  function idFromHref(href) {
+    var m = /#\/watch\/([^?]+)/.exec(href || "");
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function closeSheet() { var el = document.getElementById("actSheet"); if (el) el.hidden = true; }
+  function sheet(html) {
+    var el = document.getElementById("actSheet");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "actSheet"; el.className = "sheet-wrap"; el.hidden = true;
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<div class="sheet">' + html + "</div>";
+    el.hidden = false;
+    return el;
+  }
+  function openItemMenu(href) {
+    var id = idFromHref(href); if (!id) return;
+    var it = itemById(id); if (!it) return;
+    var el = sheet('<div class="sheet-h">' + esc(it.ar || "") + "</div>" +
+      '<button class="sheet-b danger" data-act="del">حذف</button>' +
+      '<button class="sheet-b" data-act="move">نقل إلى قسم…</button>' +
+      '<button class="sheet-b" data-act="sel">تحديد عناصر تانية</button>' +
+      '<button class="sheet-b ghost" data-close="1">إلغاء</button>');
+    el.onclick = function (e) {
+      if (e.target === el || e.target.hasAttribute("data-close")) { closeSheet(); return; }
+      var b = e.target.closest("[data-act]"); if (!b) return;
+      var act = b.getAttribute("data-act");
+      if (act === "del") {
+        if (window.confirm("تحذف «" + (it.ar || "") + "»؟ هينتقل لصفحة المحذوفات وتقدر ترجّعه.")) {
+          trashItem(id); closeSheet(); render(); toast("اتحذف — تقدر ترجّعه من المحذوفات");
+        }
+      } else if (act === "move") { showMoveList([id]); }
+      else if (act === "sel") { closeSheet(); enterSelect(id); }
+    };
+  }
+  function showMoveList(ids) {
+    var el = sheet('<div class="sheet-h">نقل ' + (ids.length > 1 ? arD(ids.length) + " عناصر" : "العنصر") + " إلى:</div>" +
+      MOVSEC.map(function (s) { return '<button class="sheet-b" data-sec="' + s[0] + '">' + s[1] + "</button>"; }).join("") +
+      '<button class="sheet-b ghost" data-close="1">إلغاء</button>');
+    el.onclick = function (e) {
+      if (e.target === el || e.target.hasAttribute("data-close")) { closeSheet(); return; }
+      var b = e.target.closest("[data-sec]"); if (!b) return;
+      var k = b.getAttribute("data-sec");
+      ids.forEach(function (i) { moveItem(i, k); });
+      closeSheet(); exitSelect(); render(); toast("اتنقل");
+    };
+  }
+  var SEL = null;
+  function enterSelect(firstId) {
+    SEL = { ids: {} };
+    if (firstId) SEL.ids[firstId] = 1;
+    var c = document.querySelector('.p-card[href*="' + encodeURIComponent(firstId) + '"]');
+    if (c) c.classList.add("sel");
+    paintSel();
+  }
+  function exitSelect() {
+    SEL = null;
+    var b = document.getElementById("selbar"); if (b) b.remove();
+    var cs = document.querySelectorAll(".p-card.sel");
+    for (var i = 0; i < cs.length; i++) cs[i].classList.remove("sel");
+  }
+  function paintSel() {
+    var bar = document.getElementById("selbar");
+    if (!bar) { bar = document.createElement("div"); bar.id = "selbar"; bar.className = "selbar"; document.body.appendChild(bar); }
+    var n = SEL ? Object.keys(SEL.ids).length : 0;
+    bar.innerHTML = '<span class="sel-n">' + arD(n) + " محدد</span>" +
+      '<button class="btn btn-soft" data-sel="move">نقل</button>' +
+      '<button class="btn btn-soft danger" data-sel="del">حذف</button>' +
+      '<button class="btn btn-soft" data-sel="cancel">إلغاء</button>';
+    bar.hidden = false;
+    bar.onclick = function (e) {
+      var b = e.target.closest("[data-sel]"); if (!b) return;
+      var a = b.getAttribute("data-sel"), ids = Object.keys(SEL.ids);
+      if (a === "cancel") { exitSelect(); return; }
+      if (!ids.length) { toast("اختار عناصر الأول"); return; }
+      if (a === "del") {
+        if (window.confirm("تحذف " + arD(ids.length) + " عنصر؟")) { ids.forEach(trashItem); exitSelect(); render(); toast("اتحذفوا"); }
+      } else if (a === "move") { showMoveList(ids); }
+    };
+  }
+  (function () {
+    var timer = null, moved = false;
+    document.addEventListener("touchstart", function (e) {
+      var card = e.target && e.target.closest ? e.target.closest(".p-card") : null;
+      if (!card || !card.getAttribute("href")) return;
+      moved = false;
+      timer = setTimeout(function () { if (!moved) openItemMenu(card.getAttribute("href")); }, 550);
+    }, { passive: true });
+    document.addEventListener("touchmove", function () { moved = true; if (timer) clearTimeout(timer); }, { passive: true });
+    document.addEventListener("touchend", function () { if (timer) clearTimeout(timer); }, { passive: true });
+    document.addEventListener("contextmenu", function (e) {
+      var card = e.target && e.target.closest ? e.target.closest(".p-card") : null;
+      if (card && card.getAttribute("href")) { e.preventDefault(); openItemMenu(card.getAttribute("href")); }
+    });
+    document.addEventListener("click", function (e) {
+      if (!SEL) return;
+      var card = e.target && e.target.closest ? e.target.closest(".p-card") : null;
+      if (!card) return;
+      e.preventDefault(); e.stopPropagation();
+      var id = idFromHref(card.getAttribute("href"));
+      if (SEL.ids[id]) { delete SEL.ids[id]; card.classList.remove("sel"); }
+      else { SEL.ids[id] = 1; card.classList.add("sel"); }
+      paintSel();
+    }, true);
+  })();
+  function viewTrash() {
+    var del = delMap(), ids = Object.keys(del);
+    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(ids.length) + " عنصر</span></div></div>";
+    if (!ids.length) {
+      return h + '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>مفيش محذوفات</h3><p>أي حاجة تحذفها هتلاقيها هنا وتقدر ترجّعها.</p></div>';
+    }
+    h += '<div class="grid c3 stagger">' + ids.map(function (id) {
+      var e = del[id] || {}, it = e.snap || {};
+      return '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
+        (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : "") + "></div>" +
+        '<div class="p-body"><div class="p-title">' + esc(it.ar || id) + "</div>" +
+        '<div class="tr-acts"><button class="btn btn-soft" data-restore="' + id + '">استرجاع</button>' +
+        '<button class="btn btn-soft danger" data-purge="' + id + '">حذف نهائي</button></div></div></div>';
+    }).join("") + "</div>";
+    return h;
+  }
+  document.addEventListener("click", function (e) {
+    var r = e.target && e.target.closest ? e.target.closest("[data-restore]") : null;
+    if (r) { restoreItem(r.getAttribute("data-restore")); render(); toast("رجع"); return; }
+    var p = e.target && e.target.closest ? e.target.closest("[data-purge]") : null;
+    if (p) {
+      if (window.confirm("حذف نهائي؟ مش هتقدر ترجّعه.")) { purgeItem(p.getAttribute("data-purge")); render(); }
+    }
+  });
+
   var backBtn = document.getElementById("backBtn");
   if (backBtn) backBtn.onclick = goBack;
   /* ---- in-app navigation stack: back never leaves the site before the home route ---- */
