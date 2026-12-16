@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "462";
+  var VER = "463";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1035,7 +1035,7 @@
     var amrTiles = "";
     if (key === "amr-diab") {
       var ag = (parseHash().q || {}).g || "";
-      var AGRP = [["clip", "كليبات"], ["live", "حفلات"], ["single", "سنجل"], ["song", "أغاني"], ["ad", "إعلانات"], ["int", "لقاءات"], ["album", "ألبومات"], ["frag", "مقاطع"]];
+      var AGRP = [["films", "أفلام"], ["clip", "كليبات"], ["live", "حفلات"], ["single", "سنجل"], ["song", "أغاني"], ["ad", "إعلانات"], ["int", "لقاءات"], ["album", "ألبومات"], ["frag", "مقاطع"]];
       var acount = {};
       d.items.forEach(function (x) { acount[x.grp] = (acount[x.grp] || 0) + 1; });
       if (ag) {
@@ -1076,8 +1076,7 @@
       h += '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>القسم ده فاضي دلوقتي</h3>' +
         '<p>' + (key === "arabic-films"
           ? "مفيش فيلم عربي متاح من مصدر رسمي في القسم ده دلوقتي."
-          : "مفيش محتوى متاح في القسم ده حاليًا.") + "</p>" +
-        '<a class="btn btn-solid" href="#/section/foreign-films">شوف الأفلام الأجنبية</a></div>';
+          : "مفيش محتوى متاح في القسم ده حاليًا.") + "</p></div>";
     }
     return h;
   }
@@ -1497,6 +1496,14 @@
   }
   function mountPlayer(host, vid, opts) {
     if (!host || !vid) return;
+    if (/^dm:/.test(vid)) {
+      var dmId = vid.slice(3);
+      try { host.style.position = "relative"; } catch (e0) {}
+      host.innerHTML = '<iframe src="https://www.dailymotion.com/embed/video/' + dmId + (opts.autoplay ? "?autoplay=1" : "") +
+        '" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen frameborder="0" title=""></iframe>';
+      window.__PLAYED = 1;
+      return;
+    }
     opts = opts || {};
     var start = Math.max(0, parseInt(opts.start || 0, 10) || 0);
     var make = function () {
