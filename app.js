@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "497";
+  var VER = "498";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1058,21 +1058,7 @@
         d.items = [];
       }
     }
-    var playsFolder = "";
-    if (key === "plays") {
-      var pg = (parseHash().q || {}).g || "";
-      var masrPlays = d.items.filter(function (x) { return x.srcName === "مسرح مصر"; });
-      var otherPlays = d.items.filter(function (x) { return x.srcName !== "مسرح مصر"; });
-      if (pg === "masr") {
-        d.items = masrPlays; d.title = "مسرح مصر";
-      } else {
-        d.items = otherPlays;
-        playsFolder = '<div class="sec-grid stagger" style="margin-top:14px"><a class="sec-big" href="#/section/plays?g=masr" style="--sc:#7C3AED">' +
-          '<span class="sb-ico">' + ico("theatre") + '</span>' +
-          '<span class="sb-name">مسرح مصر</span>' +
-          '<span class="sb-n">' + arD(masrPlays.length) + ' مسرحية</span></a></div>';
-      }
-    }
+    var playsFolder = ""; /* مسرح مصر اتشال بالكامل — قسم المسرحيات بيعرض المسرحيات بس */
     h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
       (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + hideChip + playsFolder + amrTiles;
@@ -1242,12 +1228,13 @@
       '</div>';
     h += '<div class="set-group"><h2>البيانات</h2>' +
       '<div class="set-row"><div class="set-lbl"><b>الكاش والتحديثات</b><span>بيمسح نسخة الموقع المحفوظة عشان تفتح آخر نسخة</span></div>' +
-      '<div class="chips set-opts"><button class="chip" id="clearCache">امسح الكاش</button></div></div>' +
+      '<div class="chips set-opts"><button class="chip" id="clearCache">امسح الكاش</button><button class="chip" id="forceUpdate">هات آخر نسخة</button></div></div>' +
       '<div class="set-row"><div class="set-lbl"><b>سجل المشاهدة</b><span>بيمسح بيانات المشاهدة من جهازك</span></div>' +
       '<div class="chips set-opts"><button class="chip" id="clearWatch">امسح السجل</button></div></div>' +
       '</div>';
     h += '<div class="set-group"><h2>عن التطبيق</h2><div class="set-about">' +
       '<div><span>الإصدار</span><b>v' + (window.__VER || "71") + '</b></div>' +
+      '<div><span>نسخة الكاش</span><b id="cacheVer">' + (window.__CACHE || "—") + '</b></div>' +
       '<div><span>المكتبة</span><b>' + displayedTitleCount() + ' · ' + CHANNELS.length + ' قناة</b></div>' +
       '<div><span>القنوات</span><b>' + (CHANNELS.length) + ' قناة · ' + (LIVECH.length) + ' قناة بث مستمر</b></div>' +
       '<div><span>المصادر</span><b>قنوات رسمية وأرشيف الإنترنت</b></div>' +
@@ -1277,6 +1264,20 @@
       if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(function () {
         toast("الكاش اتمسح — اقفل وافتح التطبيق");
       });
+    };
+    var fu = document.getElementById("forceUpdate");
+    if (fu) fu.onclick = function () {
+      beep(560);
+      toast("بنجيب آخر نسخة…");
+      var done = function () { location.reload(); };
+      try {
+        if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(function () {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            return navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); });
+          }
+        }).then(done, done);
+        else done();
+      } catch (e) { done(); }
     };
     var cw = document.getElementById("clearWatch");
     if (cw) cw.onclick = function () {
@@ -2234,9 +2235,34 @@
   };
   window.addEventListener("appinstalled", function () { installBtn.hidden = true; });
 
+  try { document.documentElement.setAttribute("data-ver", VER); } catch (e) {}
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    var hadSW = !!navigator.serviceWorker.controller;
+    var reloadedOnce = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadSW) { hadSW = true; return; }
+      if (reloadedOnce) return;
+      reloadedOnce = true;
+      location.reload();
+    });
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+        function bump(sw) { try { if (sw && sw.state === "installed" && navigator.serviceWorker.controller) sw.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} }
+        bump(reg.waiting);
+        reg.addEventListener("updatefound", function () { bump(reg.installing); });
+        try { reg.update(); } catch (e) {}
+        setInterval(function () { try { reg.update(); } catch (e) {} }, 15 * 60 * 1000);
+      }).catch(function () {});
+    });
   }
+  try {
+    if (window.caches) caches.keys().then(function (ks) {
+      var el = document.getElementById("cacheVer");
+      var mine = ks.filter(function (k) { return /^sahra-/.test(k); }).sort().pop() || "—";
+      window.__CACHE = mine;
+      if (el) el.textContent = mine;
+    });
+  } catch (e) {}
   try {
     if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches && !location.hash) {
       var lc = read("lastch", 0);
