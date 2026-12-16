@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "493";
+  var VER = "494";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -2163,8 +2163,6 @@
       }
       navSync(h);
       render();
-      /* دايمًا نسيب مدخل احتياطي: الرجوع ما يطلعش من التطبيق وإحنا جواه */
-      try { history.pushState({ sahra: 1 }, "", h); } catch (e) {}
     }, 0);
   });
   var SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>';
