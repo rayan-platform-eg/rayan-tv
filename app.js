@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "484";
+  var VER = "485";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -2149,18 +2149,19 @@
   }
   var lastHomeBack = 0;
   window.addEventListener("popstate", function () {
-    var h = location.hash || "#/";
-    if (closeOverlayIfOpen()) { try { history.pushState({ sahra: 1 }, "", h); } catch (e) {} return; }
-    var atHome = (h === "#/" || h === "");
-    if (atHome && NAVST.length <= 1) {
-      var tnow = Date.now();
-      if (tnow - lastHomeBack < 2200) { lastHomeBack = 0; return; }  /* ضغطتين ورا بعض على الرئيسية = خروج مقصود */
-      lastHomeBack = tnow;
-    }
-    navSync(h);
-    render();
-    /* دايمًا نسيب مدخل احتياطي عشان الرجوع ما يطلعش من التطبيق وهو جوه */
-    try { history.pushState({ sahra: 1 }, "", h); } catch (e) {}
+    setTimeout(function () {
+      var h = location.hash || "#/";
+      if (closeOverlayIfOpen()) { try { history.pushState({ sahra: 1 }, "", h); } catch (e) {} return; }
+      var atHome = (h === "#/" || h === "");
+      if (atHome && NAVST.length <= 1) {
+        var tnow = Date.now();
+        if (tnow - lastHomeBack < 2200) { lastHomeBack = 0; return; }   /* ضغطتين ورا بعض = خروج مقصود */
+        lastHomeBack = tnow;
+        try { history.pushState({ sahra: 1 }, "", h); } catch (e) {}
+      }
+      navSync(h);
+      render();
+    }, 0);
   });
   var SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>';
   var MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
