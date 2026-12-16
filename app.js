@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "469";
+  var VER = "470";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1459,8 +1459,10 @@
     b.hidden = ROOTS.indexOf(seg || "") > -1;
   }
   function goBack() {
-    if (history.length > 1) history.back();
-    else location.hash = "#/";
+    if (NAVST.length > 1) { history.back(); return; }
+    var h = location.hash || "#/";
+    if (h !== "#/" && h !== "") { location.hash = "#/"; return; }
+    /* already at the home route: nothing in-app to return to */
   }
   function setTab(seg) {
     var map = { "": "home", channels: "channels", sections: "channels", section: "channels" };
@@ -1825,6 +1827,7 @@
   var overlay = document.getElementById("searchOverlay"), input = document.getElementById("searchInput"), results = document.getElementById("searchResults");
   function openSearch() {
     overlay.hidden = false;
+    try { history.pushState({ sahra: "ov" }, "", location.hash || "#/"); } catch (e) {}
     if (!ARCHIVE) loadArchive(function () { if (!overlay.hidden) paintResults(input.value || ""); });
     ensureCatalog(CATALOGS, repaintSearch);
     setTimeout(function () { input.focus(); }, 60);
@@ -1928,16 +1931,41 @@
   /* ---------------- boot ---------------- */
   var backBtn = document.getElementById("backBtn");
   if (backBtn) backBtn.onclick = goBack;
-  // ensure Android/browser back has an in-app page to return to, even on a deep link
-  (function () {
-    var h = location.hash;
-    if (h && h !== "#/" && !history.state) {
-      try {
-        history.replaceState({ sahra: 1 }, "", "#/");
-        history.pushState({ sahra: 2 }, "", h);
-      } catch (e) {}
-    }
+  /* ---- in-app navigation stack: back never leaves the site before the home route ---- */
+  var NAVST = (function () {
+    try { var a = JSON.parse(sessionStorage.getItem("navst") || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
   })();
+  function navSave() { try { sessionStorage.setItem("navst", JSON.stringify(NAVST.slice(-40))); } catch (e) {} }
+  function navPush(h) {
+    h = h || "#/";
+    if (NAVST[NAVST.length - 1] === h) return;
+    NAVST.push(h); navSave();
+  }
+  (function () {
+    var h = location.hash || "#/";
+    try {
+      if (!history.state) { history.replaceState({ sahra: 1 }, "", h); history.pushState({ sahra: 2 }, "", h); }
+    } catch (e) {}
+    navPush(h);
+  })();
+  function navSync(h) {
+    h = h || "#/";
+    var n = NAVST.length;
+    if (n > 1 && NAVST[n - 2] === h) { NAVST.pop(); navSave(); return; }
+    navPush(h);
+  }
+  function closeOverlayIfOpen() {
+    var ov = document.getElementById("searchOverlay") || overlay;
+    if (ov && !ov.hidden) { closeSearch(); return true; }
+    return false;
+  }
+  window.addEventListener("popstate", function () {
+    var h = location.hash || "#/";
+    if (closeOverlayIfOpen()) { try { history.pushState({ sahra: 1 }, "", h); } catch (e) {} return; }
+    navSync(h);
+    render();
+  });
   var SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>';
   var MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
   var themeBtn = document.getElementById("themeBtn");
@@ -1987,7 +2015,7 @@
       else if (k === "Escape" || k === "Backspace") { e.preventDefault(); history.back(); }
     }
   });
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", function () { navSync(location.hash || "#/"); render(); });
 
   document.addEventListener("click", function (e) {
     var t = e.target && e.target.closest ? e.target.closest("#copyCh") : null;
