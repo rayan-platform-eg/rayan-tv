@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "463";
+  var VER = "464";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -647,7 +647,8 @@
       '<div class="sub"><span class="pill">' + (it.kind === "play" ? "مسرحية" : it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : it.kind === "episode" ? "حلقة تلفزيونية" : "فيلم") + "</span>" +
       itemMeta(it) + "</div></div>";
     if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>الفيديو ده مش بيشتغل جوه الموقع</h3><p>ممكن صاحب الفيديو مانع التضمين، أو الشبكة اللي انت عليها. جرّب تفتحه على يوتيوب.</p><div class="pb-code"></div><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><button class="btn btn-soft" id="pbAlt">جرّب مشغل بديل</button><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
-    h += (yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
+    h += (it.dm ? '<div class="pl-fb-line"><a href="https://www.dailymotion.com/video/' + it.dm + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على Dailymotion</a></div>'
+      : yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
       '<div class="actions">' +
       (yt ? "" : '<button class="btn btn-soft" id="restartBtn">من الأول</button>') +
       (!yt && p ? '<span class="pill">وقفت عند ' + fmtDur(p.t) + "</span>" : "") + "</div>";
@@ -664,7 +665,9 @@
     }
     if (it.ep) h += '<div class="desc">' + esc(it.ep) + "</div>";
     h += '<div class="desc">' + esc(it.desc) + "</div>";
-    h += yt
+    h += it.dm
+      ? '<div class="note">المصدر: <a href="' + (/^https?:/.test(it.src || "") ? it.src : "https://www.dailymotion.com") + '" target="_blank" rel="noopener">Dailymotion</a>. البث من مشغّل Dailymotion مباشرة.</div>'
+      : yt
       ? '<div class="note">المصدر: <a href="' + (/^https?:/.test(it.src || "") ? it.src : (it.url || it.embed || "https://archive.org")) + '" target="_blank" rel="noopener">' + esc(it.srcName || "قناة رسمية") + '</a> على يوتيوب. البث من المصدر الرسمي مباشرة.</div>'
       : '<div class="note">المصدر: <a href="' + (/^https?:/.test(it.src || "") ? it.src : (it.url || it.embed || "https://archive.org")) + '" target="_blank" rel="noopener">أرشيف الإنترنت</a>. الملف بيتشغّل من سيرفرات الأرشيف مباشرة.</div>';
     var more = ALLITEMS().filter(function (x) { return x.id !== it.id && x.kind === it.kind; }).slice(0, 10);
