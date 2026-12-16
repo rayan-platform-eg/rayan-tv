@@ -2,7 +2,11 @@
 (function () {
   "use strict";
 
-  var VER = "428";
+  var VER = "429";
+  // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
+  // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
+  // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
+  var LIVE_EMBED = false;
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function verifiedOnly(list) {
@@ -366,7 +370,7 @@
     LASTCH = id;
     if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>غير متاحة الآن</h2>' +
       '<p>' + esc(ch.name) + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
-    var useLive = !!(ch.liveEmbed && ch.yid && !ch.recorded);
+    var useLive = !!(LIVE_EMBED && ch.liveEmbed && ch.yid && !ch.recorded);
     var src = useLive ? ytLiveUrl(ch, "autoplay=1") : ytUrl(ch.vid, "autoplay=1&enablejsapi=1");
     var poster = ch.vid ? "https://i.ytimg.com/vi/" + ch.vid + "/hqdefault.jpg" : "";
     var force = (parseHash().q || {}).force === "1";
@@ -400,6 +404,10 @@
       '</div>';
     h += liveFb;
     h += recNote;
+    if (ch.handle || ch.yid) {
+      var liveHref = "https://www.youtube.com/" + (ch.handle ? ch.handle : "channel/" + ch.yid) + "/live";
+      h += '<div style="padding:8px 16px 0"><a style="font-size:12px;color:var(--muted);text-decoration:underline" href="' + liveHref + '" target="_blank" rel="noopener">البث الحالي للقناة على يوتيوب</a></div>';
+    }
     h += '<div class="pl-info">' +
       '<div class="pl-now"><span class="pl-now-t">' + (ch.offline ? "غير متاحة الآن" : (ch.recorded ? "مسجّلة" : "بث مباشر")) + '</span><span class="pl-now-s">' + esc(ch.catName) + (NUMS[ch.id] || ch.num ? " · قناة " + (NUMS[ch.id] || ch.num) : "") + '</span></div>' +
       '<div class="pl-btns">' +
