@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "598";
+  var VER = "599";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -680,7 +680,7 @@
     }
     var h = yt
       ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + encodeURIComponent(it.id) + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
-      : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__srcFail&&window.__srcFail(this)" onloadstart="window.__vidWatch&&window.__vidWatch(this)" controls playsinline preload="metadata" poster="' + it.poster + '">' +
+      : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__vidErr&&window.__vidErr(this)" onplay="window.__vidWatch&&window.__vidWatch(this)" controls playsinline preload="metadata" poster="' + (it.poster || (it.yt ? "https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg" : "")) + '">' +
         '<source src="' + playUrl + '" type="video/mp4">' +
         (it.subsAr ? '<track kind="subtitles" srclang="ar" label="عربي" src="' + esc(it.subsAr) + '" default>' : "") +
         "</video></div>";
@@ -1600,43 +1600,65 @@
   function itemByIdLoose(id) {
     try { return (ALLITEMS() || []).filter(function (x) { return x.id === id; })[0] || null; } catch (e) { return null; }
   }
+  /* المراقبة: ما تبدأش غير لما المستخدم يدوس تشغيل (onplay). ممنوع أي تبديل قبل ٣٠ ثانية،
+     وممنوع نعتبر الـ pause فشل. الفشل الحقيقي = error من العنصر أو توقف كامل عن التقدم. */
   function __vidWatch(el, itemId) {
     try {
-      var t0 = Date.now();
+      if (!el || el.__watching) return;
+      el.__watching = 1;
+      var t0 = Date.now(), lastT = el.currentTime || 0, lastMove = Date.now();
       var iv = setInterval(function () {
         if (!el || !document.body.contains(el)) { clearInterval(iv); return; }
-        if (el.currentTime > 0.3 && !el.paused) { clearInterval(iv); return; }
-        if (Date.now() - t0 > 6000) { clearInterval(iv); try { window.__srcFail(el); } catch (e) {} }
-      }, 700);
+        if (el.paused || el.ended) { lastMove = Date.now(); lastT = el.currentTime; return; }
+        if (el.currentTime > lastT + 0.05) { lastT = el.currentTime; lastMove = Date.now(); }
+        if (Date.now() - t0 < 30000) return;
+        var hardErr = !!(el.error && el.error.code);
+        var stuck = (Date.now() - lastMove) > 30000;
+        if (hardErr || stuck) { clearInterval(iv); el.__watching = 0; try { window.__srcFail(el); } catch (e) {} }
+      }, 1000);
     } catch (e) {}
   }
   window.__vidWatch = __vidWatch;
-  window.__srcFail = function (el) {
+  window.__vidErr = function (el) {
+    try { if (!el || el.__watching) return; el.__hardErr = 1; window.__vidWatch(el); } catch (e) {}
+  };
+  function srcCard(el, it) {
+    try {
+      var wrap = el && el.parentNode;
+      if (!wrap || wrap.querySelector(".src-card")) return;
+      var yt = (it && it.yt) || ((it && itemAltList(it).filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3));
+      var d = document.createElement("div");
+      d.className = "src-card";
+      d.innerHTML = '<div class="sc-t">المصدر ده مش بيتشغّل عندك</div>' +
+        '<p>الملف مش بيبدأ من سيرفرات الأرشيف عندك دلوقتي. تقدر تفتحه مباشرة، أو تجرّب مصدر تاني.</p>' +
+        '<div class="sc-a">' +
+        (it && it.url ? '<a class="btn btn-solid" href="' + esc(it.url) + '" target="_blank" rel="noopener">افتح ملف الأرشيف</a>' : "") +
+        (yt ? '<a class="btn btn-soft" href="https://www.youtube.com/watch?v=' + yt + '" target="_blank" rel="noopener">افتحه على يوتيوب</a>' : "") +
+        '<button class="btn btn-soft" id="srcNext">جرّب مصدر تاني</button>' +
+        '</div>';
+      wrap.appendChild(d);
+      var bn = d.querySelector("#srcNext");
+      if (bn) bn.onclick = function () { try { d.remove(); el.__watching = 0; window.__srcFail(el, true); } catch (e) {} };
+    } catch (e) {}
+  }
+  /* ممنوع أي انتقال تلقائي ليوتيوب: بنتنقل بين ملفات الأرشيف بس، ولما تخلص بنعرض كارت المستخدم يختار منه. */
+  window.__srcFail = function (el, userAsked) {
     try {
       var id = el.getAttribute("data-item"), it = itemByIdLoose(id);
-      var list = itemAltList(it);
-      var i = (parseInt(el.getAttribute("data-si") || "0", 10) || 0) + 1;
-      if (i >= list.length) {
-        window.__curItem = id; markEmbBad(id, 0); showEmbedBlock(0);
-        try {
-          var __it2 = itemByIdLoose(id) || {};
-          var __y2 = (__it2.yt || (itemAltList(__it2).filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3));
-          if (__y2) { toast("هنفتحه على يوتيوب"); setTimeout(function () { location.href = "https://www.youtube.com/watch?v=" + __y2; }, 1200); }
-        } catch (e6) {}
-        try { toast("مفيش مصدر شغال للعنوان ده — سجّلناه في «مش شغال»"); } catch (e) {}
-        return;
-      }
-      __logTry(id, "أرشيف mp4", "فشل التحميل");
-      var nxt = list[i], wrap = el.parentNode;
-      if (nxt.indexOf("yt:") === 0) {
-        wrap.innerHTML = '<div id="plHost" class="lc-host"></div>';
-        mountPlayer(document.getElementById("plHost"), nxt.slice(3), { autoplay: true, itemId: id, altIdx: i });
-      } else {
+      var list = (itemAltList(it) || []).filter(function (x) { return x.indexOf("yt:") !== 0; });
+      var si = parseInt(el.getAttribute("data-si") || "0", 10) || 0;
+      var i = si + 1;
+      if (i < list.length) {
+        __logTry(id, "أرشيف mp4", "فشل التحميل");
         el.setAttribute("data-si", i);
-        el.src = nxt.replace(/^url:/, "");
+        el.__watching = 0;
+        el.src = list[i].replace(/^url:/, "");
         el.load();
         try { el.play(); } catch (e) {}
+        return;
       }
+      window.__curItem = id;
+      srcCard(el, it);
     } catch (e) {}
   };
   function mountPlayer(host, vid, opts) {
@@ -1682,7 +1704,7 @@
                     var v2 = document.createElement("video");
                     v2.controls = true; v2.playsInline = true; v2.autoplay = true; v2.preload = "metadata";
                     v2.setAttribute("data-item", it2.id); v2.setAttribute("data-si", String(nx2));
-                    v2.onerror = function () { window.__srcFail(v2); };
+                    v2.onerror = function () { window.__vidErr(v2); };
                     if (it2.poster) v2.poster = it2.poster;
                     v2.src = s2.replace(/^url:/, "");
                     host.appendChild(v2);
@@ -1690,15 +1712,7 @@
                   }
                 } else {
                   var anyYt = it2 ? (it2.yt || (list2.filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3)) : "";
-                  if (anyYt) {
-                    try { toast("هنفتحه على يوتيوب"); } catch (e5) {}
-                    setTimeout(function () {
-                      var ua = navigator.userAgent || "";
-                      location.href = /Android/i.test(ua)
-                        ? "intent://watch?v=" + anyYt + "#Intent;package=com.google.android.youtube;scheme=https;end"
-                        : "https://www.youtube.com/watch?v=" + anyYt;
-                    }, 900);
-                  }
+                  /* ممنوع أي تحويل تلقائي ليوتيوب: الكارت بيعرض اللينك والمستخدم هو اللي يختار */
                 }
               }, 6000);
             } catch (e0) {}
@@ -1741,7 +1755,8 @@
                   vv.controls = true; vv.playsInline = true; vv.autoplay = true; vv.preload = "metadata";
                   if (dmIt.poster) vv.poster = dmIt.poster;
                   vv.setAttribute("data-item", dmIt.id); vv.setAttribute("data-si", String(nextIdx));
-                  vv.onerror = function () { window.__srcFail(vv); };
+                  vv.onerror = function () { window.__vidErr(vv); };
+                  vv.onplay = function () { window.__vidWatch(vv); };
                   if (dmIt.subsAr) { var tk = document.createElement("track"); tk.kind = "subtitles"; tk.srclang = "ar"; tk.label = "عربي"; tk.default = true; tk.src = dmIt.subsAr; vv.appendChild(tk); }
                   vv.src = nx.replace(/^url:/, "");
                   host.appendChild(vv);
@@ -1753,17 +1768,7 @@
             markEmbBad(opts.itemId, code);
             showEmbedBlock(code);
             /* خطة أخيرة: افتح الفيديو على يوتيوب نفسه (على أندرويد بيفتح التطبيق) */
-            try {
-              var __yt = (dmIt && dmIt.yt) || (/^yt:/.test(vid) ? vid.slice(3) : (itemAltList(dmIt || {}).filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3));
-              if (__yt) {
-                toast("هنفتحه على يوتيوب");
-                setTimeout(function () {
-                  var ua = navigator.userAgent || "";
-                  if (/Android/i.test(ua)) location.href = "intent://watch?v=" + __yt + "#Intent;package=com.google.android.youtube;scheme=https;end";
-                  else location.href = "https://www.youtube.com/watch?v=" + __yt;
-                }, 1200);
-              }
-            } catch (e5) {}
+            /* ممنوع أي تحويل تلقائي ليوتيوب — الكارت فيه اللينك والمستخدم يضغط */
             try { toast("الفيديو ده مش بيشتغل جوه الموقع — جرّب تفتحه على يوتيوب"); } catch (er) {}
           }
         }
@@ -1896,7 +1901,7 @@
     if (!vd) return;
     var vsrc = vd.querySelector("source") ? vd.querySelector("source").getAttribute("src") : "";
     var done = false;
-    var t2 = setTimeout(function () { if (!done) { done = true; mediaFail(vd, vsrc); } }, 14000);
+    var t2 = setTimeout(function () { if (!done) { done = true; mediaFail(vd, vsrc); } }, 40000);
     vd.addEventListener("loadedmetadata", function () { done = true; clearTimeout(t2); });
     vd.addEventListener("playing", function () { done = true; clearTimeout(t2); });
     vd.addEventListener("error", function () { if (!done) { done = true; mediaFail(vd, vsrc); } });

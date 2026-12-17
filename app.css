@@ -788,3 +788,9 @@ html[data-theme="dark"]{--gold:#FFD25C}
 .pl-dead h2{font-size:19px;margin:0;font-weight:700}
 .pl-dead p{margin:0;color:#A9B4C4;font-size:13.5px}
 .pl-dead .pl-off-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+
+.src-card{margin-top:10px;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid #dbe3ee;text-align:right}
+.src-card .sc-t{font-weight:700;margin-bottom:6px;color:#0A4C8F}
+.src-card p{margin:0 0 10px;color:#48566b;font-size:14px;line-height:1.6}
+.src-card .sc-a{display:flex;flex-wrap:wrap;gap:8px}
+.src-card .sc-a .btn{flex:0 0 auto}
