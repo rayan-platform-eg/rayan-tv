@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "525";
+  var VER = "526";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1559,12 +1559,21 @@
   function markEmbBad(itemId, code) {
     try { if (!itemId) return; var m = read("embbad", {}); m[itemId] = { c: code || 0, t: Date.now() }; write("embbad", m); } catch (e) {}
   }
+  var __tried = {};
+  function __logTry(id, label, code) {
+    try { (__tried[id] = __tried[id] || []).push(label + (code ? " (خطأ " + code + ")" : "")); } catch (e) {}
+  }
+  function __triedText(id) {
+    var l = __tried[id] || [];
+    return l.length ? "اتجرب: " + l.join(" · ") : "";
+  }
+  window.__triedText = __triedText;
   function showEmbedBlock(code) {
     var pb = document.getElementById("pblock");
     if (!pb) return;
     pb.hidden = false;
     var d = pb.querySelector(".pb-code");
-    if (d) d.textContent = code ? "كود الخطأ: " + code : "";
+    if (d) d.textContent = (code ? "كود الخطأ: " + code + " · " : "") + (window.__triedText ? window.__triedText(window.__curItem || "") : "");
   }
   function itemAltList(it) {
     var out = [];
@@ -1587,10 +1596,11 @@
       var list = itemAltList(it);
       var i = (parseInt(el.getAttribute("data-si") || "0", 10) || 0) + 1;
       if (i >= list.length) {
-        markEmbBad(id, 0); showEmbedBlock(0);
+        window.__curItem = id; markEmbBad(id, 0); showEmbedBlock(0);
         try { toast("مفيش مصدر شغال للعنوان ده — سجّلناه في «مش شغال»"); } catch (e) {}
         return;
       }
+      __logTry(id, "أرشيف mp4", "فشل التحميل");
       var nxt = list[i], wrap = el.parentNode;
       if (nxt.indexOf("yt:") === 0) {
         wrap.innerHTML = '<div id="plHost" class="lc-host"></div>';
@@ -1642,6 +1652,7 @@
             var dmIt = null;
             try { dmIt = (ALLITEMS() || []).filter(function (x) { return x.id === opts.itemId; })[0]; } catch (e2) {}
             if (dmIt && dmIt.dm) { try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (e3) {} host.innerHTML = ""; mountPlayer(host, "dm:" + dmIt.dm, { autoplay: true }); return; }
+            __logTry(opts.itemId, "يوتيوب", code);
             /* المصدر رفض يشتغل: جرّب اللي بعده أوتوماتيك */
             if (dmIt) {
               var list = itemAltList(dmIt), at = -1;
@@ -1665,6 +1676,7 @@
                 return;
               }
             }
+            window.__curItem = opts.itemId;
             markEmbBad(opts.itemId, code);
             showEmbedBlock(code);
             try { toast("الفيديو ده مش بيشتغل جوه الموقع — جرّب تفتحه على يوتيوب"); } catch (er) {}
