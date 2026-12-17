@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "563";
+  var VER = "564";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -406,7 +406,7 @@
         '</div></div>';
     }
     var liveFb = (useLive && ch.vid) ? '<div class="note" style="margin-top:8px"><a href="#" data-livefb="' + ch.vid + '">الفيديو مش شغال؟ جرّب النسخة المثبتة من البث</a></div>' : "";
-    var chRetry = '<div class="note ch-retry" id="chRetry" hidden style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+    var chRetry = '<div class="note ch-retry" id="chRetry" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
       '<span>القناة مش شغالة عندك؟</span>' +
       '<button class="btn btn-soft" id="chRetryBtn" type="button">جرّب تاني</button>' +
       (ch.vid ? '<a class="btn btn-ghost" href="https://www.youtube.com/watch?v=' + ch.vid + '" target="_blank" rel="noopener">افتح على يوتيوب</a>' : '') +
@@ -1947,11 +1947,7 @@
     }
     window.addEventListener("message", onMsg);
     try { f.contentWindow.postMessage('{"event":"listening","id":"ytFrame","channel":"widget"}', "*"); } catch (_) {}
-    setTimeout(function () {
-      window.removeEventListener("message", onMsg);
-      var bar = document.getElementById("chRetry");
-      if (bar && (failed || !played)) bar.hidden = false;
-    }, 10000);
+    setTimeout(function () { window.removeEventListener("message", onMsg); }, 15000);
     var btn = document.getElementById("chRetryBtn");
     if (btn) btn.onclick = function (e) {
       e.stopPropagation();
