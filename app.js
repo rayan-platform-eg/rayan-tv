@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "622";
+  var VER = "623";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1079,7 +1079,7 @@
     }
     var badMap = read("embbad", {});
     /* العلامة بتتشال بعد 14 يوم: فشل مؤقت ميشلش العنوان للأبد */
-    var badCut = Date.now() - 14 * 86400000;
+    var badCut = Date.now() - 3 * 86400000;
     Object.keys(badMap).forEach(function (k) { var e = badMap[k]; if (!e || !e.t || e.t < badCut) delete badMap[k]; });
     var badTotal = d.items.filter(function (x) { return badMap[x.id]; }).length;
     /* أي عنصر فشلت كل مصادره بيتشال من العرض تلقائيًا — ويرجع من «مش شغال» في الإعدادات */
@@ -1266,6 +1266,7 @@
   var __trashOpen = false, __badOpen = false;
   function viewSettings() {
     __trashOpen = false; __badOpen = false;   /* الحالة متتحفظش: كل فتحة صفحة تبدأ مقفولة */
+    setTimeout(recheckEmbBad, 60);
     ensureCatalog(CATALOGS, render);
     var h = '<div class="page-head"><h1>الإعدادات</h1><div class="sub"><span>كل خيار هنا بيشتغل فعلًا وبيفضل محفوظ</span></div></div>';
     var __tr = dataTrashed(), __dm = delMap(), __trN = __tr.length + Object.keys(__dm).length;
@@ -1289,12 +1290,13 @@
         '<a class="btn btn-soft" href="#/trash" style="margin:10px 0">افتح صفحة المحذوفات</a></div></div>';
     var badM = read("embbad", {}), badIds = Object.keys(badM);
     if (badIds.length) {
-      h += '<div class="set-group"><h2 id="badHead" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;display:flex;align-items:center;gap:8px">مش شغال عندك (' + arD(badIds.length) + ')<span class="fold-chev" style="display:inline-block;transition:transform .18s;opacity:.55;font-size:18px;line-height:1">‹</span></h2><div id="badBody" hidden>' +
+      h += '<div class="set-group"><h2 id="badHead" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;display:flex;align-items:center;gap:8px">ملاحظة: مش شغال عندك (' + arD(badIds.length) + ')<span class="fold-chev" style="display:inline-block;transition:transform .18s;opacity:.55;font-size:18px;line-height:1">‹</span></h2><div id="badBody" hidden>' +
         badIds.slice(0, 30).map(function (bid) {
           var bi = itemByIdLoose(bid) || {};
           return '<div class="set-row"><div class="set-lbl"><b>' + esc(bi.ar || bid) + '</b><span>' + esc(sectionNameOf(bi) || "مصدره مش شغال") + '</span></div><div class="chips set-opts"><button class="chip" data-clearbad="' + esc(bid) + '">رجّعه للتجربة</button></div></div>';
         }).join("") +
-        '<div class="set-row"><div class="set-lbl"><span>دي عناوين جربتها ومشتغلتش عندك — بندوّرلها على مصدر تاني.</span></div></div></div></div>';
+        '<div class="set-row"><div class="set-lbl"><span>دي ملاحظات مش أحكام: بندوّرلها على مصدر تاني، وبتتشال لوحدها أول ما تشتغل عندك.</span></div>'
+        '<div class="chips set-opts"><button class="chip" id="clearBadAll">امسح الملاحظات كلها</button></div></div></div></div>';
     }
     h += '<div class="set-group"><h2>المشاهدة</h2>' +
       optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
@@ -1762,7 +1764,47 @@
     return ytReady;
   }
   function markEmbBad(itemId, code) {
-    try { if (!itemId) return; var m = read("embbad", {}); m[itemId] = { c: code || 0, t: Date.now() }; write("embbad", m); } catch (e) {}
+    try { if (!itemId) return; var m = read("embbad", {}); m[itemId] = { c: code || 0, t: Date.now(), soft: 1 }; write("embbad", m); } catch (e) {}
+  }
+  /* علامات «مش شغال» اتسجلت قبل إصلاح المشغل في v599 (باج المؤقت ٦ ثواني) — بتتمسح مرة واحدة على الجهاز */
+  var EMB_FIX_TS = Date.UTC(2026, 11, 17, 6, 18, 31);   /* نشر v599 بتوقيت UTC */
+  try {
+    var __em = read("embbad", {}), __emN = 0;
+    Object.keys(__em).forEach(function (k) { var e = __em[k]; if (!e || !e.t || e.t < EMB_FIX_TS) { delete __em[k]; __emN++; } });
+    if (__emN) write("embbad", __em);
+  } catch (e0) {}
+  function clearEmbBad(id) { try { var m = read("embbad", {}); if (m[id]) { delete m[id]; write("embbad", m); return true; } } catch (e) {} return false; }
+  /* إعادة فحص كل عنصر متعلّم: لو مصدره سليم العلامة بتتشال */
+  var __recheckRan = false;
+  function recheckEmbBad() {
+    if (__recheckRan) return; __recheckRan = true;
+    try {
+      var ids = Object.keys(read("embbad", {}));
+      if (!ids.length) return;
+      var i = 0, changed = 0;
+      function step() {
+        if (i >= ids.length) { if (changed) render(); return; }
+        var id = ids[i++], it = itemByIdLoose(id);
+        var srcs = it ? itemAltList(it) : [];
+        var u = (srcs.filter(function (x) { return x.indexOf("yt:") !== 0; })[0] || "").replace(/^url:/, "");
+        var y = (srcs.filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3);
+        function good() { if (clearEmbBad(id)) changed++; step(); }
+        if (u) {
+          var done = false;
+          var tm = setTimeout(function () { if (done) return; done = true; step(); }, 7000);
+          fetch(u, { method: "GET", headers: { Range: "bytes=0-2047" } })
+            .then(function (r) { if (done) return; done = true; clearTimeout(tm); if (r && (r.ok || r.status === 206 || r.status === 416)) good(); else step(); })
+            .catch(function () { if (done) return; done = true; clearTimeout(tm); step(); });
+        } else if (y) {
+          var done2 = false;
+          var tm2 = setTimeout(function () { if (done2) return; done2 = true; step(); }, 7000);
+          fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + y))
+            .then(function (r) { if (done2) return; done2 = true; clearTimeout(tm2); if (r && r.ok) good(); else step(); })
+            .catch(function () { if (done2) return; done2 = true; clearTimeout(tm2); step(); });
+        } else step();
+      }
+      step();
+    } catch (e) {}
   }
   var __tried = {};
   function __logTry(id, label, code) {
@@ -1868,7 +1910,7 @@
       var iv = setInterval(function () {
         if (!el || !document.body.contains(el)) { clearInterval(iv); return; }
         if (el.paused || el.ended) { lastMove = Date.now(); lastT = el.currentTime; return; }
-        if (el.currentTime > lastT + 0.05) { lastT = el.currentTime; lastMove = Date.now(); }
+        if (el.currentTime > lastT + 0.05) { lastT = el.currentTime; lastMove = Date.now(); if (!el.__clearedBad) { el.__clearedBad = 1; try { clearEmbBad(itemId || el.getAttribute("data-item")); } catch (e0) {} } }
         if (Date.now() - t0 < 30000) return;
         var hardErr = !!(el.error && el.error.code);
         var stuck = (Date.now() - lastMove) > 30000;
@@ -2753,6 +2795,8 @@
       }
       return;
     }
+    var cba = e.target && e.target.closest ? e.target.closest("#clearBadAll") : null;
+    if (cba) { write("embbad", {}); render(); toast("اتمسحت كل الملاحظات"); return; }
     var cb = e.target && e.target.closest ? e.target.closest("[data-clearbad]") : null;
     if (cb) { var bm = read("embbad", {}); delete bm[cb.getAttribute("data-clearbad")]; write("embbad", bm); render(); toast("هنعيد تجربته"); return; }
     var k = e.target && e.target.closest ? e.target.closest("[data-keep]") : null;
