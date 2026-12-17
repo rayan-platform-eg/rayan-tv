@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "621";
+  var VER = "622";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1263,23 +1263,38 @@
         return '<button class="chip' + (o[0] === cur ? " on" : "") + '" data-set="' + key + '" data-val="' + o[0] + '">' + o[1] + '</button>';
       }).join("") + '</div></div>' + (extra || "");
   }
+  var __trashOpen = false, __badOpen = false;
   function viewSettings() {
+    __trashOpen = false; __badOpen = false;   /* الحالة متتحفظش: كل فتحة صفحة تبدأ مقفولة */
     ensureCatalog(CATALOGS, render);
     var h = '<div class="page-head"><h1>الإعدادات</h1><div class="sub"><span>كل خيار هنا بيشتغل فعلًا وبيفضل محفوظ</span></div></div>';
-    h += '<div class="set-group"><h2>المكتبة</h2><a class="set-row" href="#/trash" style="display:flex;align-items:center;gap:12px;padding:14px 0;font-weight:700;text-decoration:none">' +
-      '<span class="trash-ico" style="display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:#B3123C14;color:#B3123C">' +
-      '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/></svg></span>' +
-      '<span style="flex:1"><span style="display:block">سلة المحذوفات</span>' +
-      '<span style="display:block;font-weight:500;font-size:13px;opacity:.7">استرجاع أي عنصر لوحده — قسمه الأصلي بيتحفظ</span></span>' +
-      '<span class="pill">' + arD(delMap ? Object.keys(delMap()).length + dataTrashed().length : 0) + '</span></a></div>';
+    var __tr = dataTrashed(), __dm = delMap(), __trN = __tr.length + Object.keys(__dm).length;
+    var __trRows = __tr.map(function (it) {
+      return '<div class="set-row tr-in-row"><div class="set-lbl"><b>' + esc(it.ar || it.id) + '</b><span>' + esc(it.section || "") + '</span></div>' +
+        '<div class="chips set-opts"><button class="chip" data-keep="' + esc(it.id) + '">استرجاع</button></div></div>';
+    }).join("") + Object.keys(__dm).map(function (id) {
+      var e = __dm[id] || {}, it = e.snap || {};
+      return '<div class="set-row tr-in-row"><div class="set-lbl"><b>' + esc(it.ar || id) + '</b><span>' + esc(it.section || "") + '</span></div>' +
+        '<div class="chips set-opts"><button class="chip" data-restore="' + esc(id) + '">استرجاع</button></div></div>';
+    }).join("");
+    h += '<div class="set-group"><h2>المكتبة</h2>' +
+      '<div class="set-row set-fold" id="trashHead" role="button" tabindex="0" aria-expanded="false" style="display:flex;align-items:center;gap:12px;padding:12px 0;font-weight:700;cursor:pointer">' +
+      '<span class="trash-ico" style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:#B3123C14;color:#B3123C"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/></svg></span>' +
+      '<span style="flex:1">سلة المحذوفات</span>' +
+      '<span class="pill">' + arD(__trN) + '</span>' +
+      '<span class="fold-chev" style="display:inline-block;transition:transform .18s;opacity:.55;font-size:20px;line-height:1">‹</span></div>' +
+      '<div id="trashBody" hidden>' + (__trN
+        ? '<div class="fold-list">' + __trRows + '</div>'
+        : '<div class="set-row"><div class="set-lbl"><span>مفيش محذوفات دلوقتي.</span></div></div>') +
+        '<a class="btn btn-soft" href="#/trash" style="margin:10px 0">افتح صفحة المحذوفات</a></div></div>';
     var badM = read("embbad", {}), badIds = Object.keys(badM);
     if (badIds.length) {
-      h += '<div class="set-group"><h2>مش شغال عندك (' + arD(badIds.length) + ')</h2>' +
+      h += '<div class="set-group"><h2 id="badHead" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;display:flex;align-items:center;gap:8px">مش شغال عندك (' + arD(badIds.length) + ')<span class="fold-chev" style="display:inline-block;transition:transform .18s;opacity:.55;font-size:18px;line-height:1">‹</span></h2><div id="badBody" hidden>' +
         badIds.slice(0, 30).map(function (bid) {
           var bi = itemByIdLoose(bid) || {};
           return '<div class="set-row"><div class="set-lbl"><b>' + esc(bi.ar || bid) + '</b><span>' + esc(sectionNameOf(bi) || "مصدره مش شغال") + '</span></div><div class="chips set-opts"><button class="chip" data-clearbad="' + esc(bid) + '">رجّعه للتجربة</button></div></div>';
         }).join("") +
-        '<div class="set-row"><div class="set-lbl"><span>دي عناوين جربتها ومشتغلتش عندك — بندوّرلها على مصدر تاني.</span></div></div></div>';
+        '<div class="set-row"><div class="set-lbl"><span>دي عناوين جربتها ومشتغلتش عندك — بندوّرلها على مصدر تاني.</span></div></div></div></div>';
     }
     h += '<div class="set-group"><h2>المشاهدة</h2>' +
       optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
@@ -2725,6 +2740,19 @@
     return h;
   }
   document.addEventListener("click", function (e) {
+    var fh = e.target && e.target.closest ? e.target.closest("#trashHead, #badHead") : null;
+    if (fh) {
+      var body = document.getElementById(fh.id === "trashHead" ? "trashBody" : "badBody");
+      if (body) {
+        var open = body.hidden;
+        body.hidden = !open;
+        fh.setAttribute("aria-expanded", open ? "true" : "false");
+        var ch = fh.querySelector(".fold-chev");
+        if (ch) ch.style.transform = open ? "rotate(-90deg)" : "";
+        if (fh.id === "trashHead") __trashOpen = open; else __badOpen = open;
+      }
+      return;
+    }
     var cb = e.target && e.target.closest ? e.target.closest("[data-clearbad]") : null;
     if (cb) { var bm = read("embbad", {}); delete bm[cb.getAttribute("data-clearbad")]; write("embbad", bm); render(); toast("هنعيد تجربته"); return; }
     var k = e.target && e.target.closest ? e.target.closest("[data-keep]") : null;
