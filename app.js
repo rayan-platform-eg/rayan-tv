@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "565";
+  var VER = "566";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1970,9 +1970,9 @@
       try {
         new YT.Player(f, {
           events: {
-            onReady: function () {},
+            onReady: function () { started = true; clearTimeout(timer); },
             onStateChange: function (e) {
-              if (e && (e.data === 1 || e.data === 3)) { started = true; clearTimeout(timer); }
+              if (e && (e.data === 1 || e.data === 2 || e.data === 3 || e.data === 5)) { started = true; clearTimeout(timer); }
             },
             onError: function () { dead = true; clearTimeout(timer); chDead(ch); }
           }
