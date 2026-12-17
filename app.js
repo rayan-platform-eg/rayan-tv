@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "561";
+  var VER = "562";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -406,10 +406,15 @@
         '</div></div>';
     }
     var liveFb = (useLive && ch.vid) ? '<div class="note" style="margin-top:8px"><a href="#" data-livefb="' + ch.vid + '">الفيديو مش شغال؟ جرّب النسخة المثبتة من البث</a></div>' : "";
+    var chRetry = '<div class="note ch-retry" id="chRetry" hidden style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+      '<span>القناة مش شغالة عندك؟</span>' +
+      '<button class="btn btn-soft" id="chRetryBtn" type="button">جرّب تاني</button>' +
+      (ch.vid ? '<a class="btn btn-ghost" href="https://www.youtube.com/watch?v=' + ch.vid + '" target="_blank" rel="noopener">افتح على يوتيوب</a>' : '') +
+      '<a class="btn btn-ghost" href="#/channels">قناة تانية</a></div>';
     var recNote = ch.recorded ? '<div class="note" style="margin-top:10px">القناة مش بتبثّ مباشر على يوتيوب دلوقتي، فبنعرض آخر فيديو رسمي كامل من قناتها الرسمية.</div>' : "";
     var h = '<div class="pl-stage" id="plStage">' +
       (poster ? '<div class="pl-poster" style="background-image:url(\'' + poster + '\')"></div>' : '') +
-      '<iframe class="pl-video" src="' + src + '" title="' + esc(ch.name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '<iframe id="ytFrame" class="pl-video" src="' + src + '" title="' + esc(ch.name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
 
       '<a class="pl-arrow prev" href="#/channel/' + (prevChannelId(ch.id) || ch.id) + '" aria-label="القناة السابقة"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></a>' +
       '<a class="pl-arrow next" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '" aria-label="القناة التالية"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a>' +
@@ -422,6 +427,7 @@
       '<div class="pl-nav-fs" id="plFsNav"><a class="btn btn-soft" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '">القناة التالية ›</a></div>' +
       '</div>';
     h += liveFb;
+    h += chRetry;
     h += recNote;
     if (ch.handle || ch.yid) {
       var liveHref = "https://www.youtube.com/" + (ch.handle ? ch.handle : "channel/" + ch.yid) + "/live";
@@ -1927,6 +1933,32 @@
     }, { rootMargin: "600px" });
     io.observe(sentinel);
   }
+  function watchChannelFrame() {
+    var f = document.getElementById("ytFrame");
+    if (!f) return;
+    var played = false;
+    function onMsg(e) {
+      try {
+        var d = (typeof e.data === "string") ? JSON.parse(e.data) : e.data;
+        if (d && d.event === "onStateChange" && (d.info === 1 || d.info === 3)) played = true;
+      } catch (_) {}
+    }
+    window.addEventListener("message", onMsg);
+    try { f.contentWindow.postMessage('{"event":"listening","id":"ytFrame","channel":"widget"}', "*"); } catch (_) {}
+    setTimeout(function () {
+      window.removeEventListener("message", onMsg);
+      var bar = document.getElementById("chRetry");
+      if (bar && !played) bar.hidden = false;
+    }, 9000);
+    var btn = document.getElementById("chRetryBtn");
+    if (btn) btn.onclick = function (e) {
+      e.stopPropagation();
+      played = false;
+      var bar = document.getElementById("chRetry");
+      if (bar) bar.hidden = true;
+      f.src = f.src.replace(/[&?]r=\d+/, "") + (f.src.indexOf("?") >= 0 ? "&" : "?") + "r=" + Date.now();
+    };
+  }
   function bind() {
     var saveBtn = document.getElementById("saveBtn");
     if (saveBtn) saveBtn.onclick = function () { toggleSaved(saveBtn.getAttribute("data-id")); };
@@ -1941,6 +1973,7 @@
         e.stopPropagation();
         toggleFs(stage);
       };
+      if (document.getElementById("ytFrame")) watchChannelFrame();
       document.addEventListener("fullscreenchange", paintFs);
       document.addEventListener("webkitfullscreenchange", paintFs);
     }
