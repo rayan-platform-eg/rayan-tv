@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "628";
+  var VER = "629";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1407,152 +1407,181 @@
     });
     return out;
   }
-  /* ---------- فاحص يوتيوب: بيشتغل في الخلفية ويكمّل لوحده ---------- */
+  /* ---------- فاحص يوتيوب: pool ثابت ١٠ مشغلات + شغل في الخلفية + استكمال تلقائي ---------- */
   var GEO_RUN_KEY = "ytgeo_run";
-  var geoBusy = false, geoActive = [];
+  var GEO_POOL = 10, GEO_TMO = 8000;
+  var geoBusy = false, geoPool = [], geoHostEl = null, geoQueue = null;
   function geoRunGet() { try { var v = JSON.parse(localStorage.getItem(GEO_RUN_KEY) || "null"); return v && v.q ? v : null; } catch (e) { return null; } }
   function geoRunSet(o) { try { localStorage.setItem(GEO_RUN_KEY, JSON.stringify(o)); } catch (e) {} }
   function geoHost() {
-    var h = document.getElementById("geoHost");
-    if (!h) {
-      h = document.createElement("div");
-      h.id = "geoHost";
-      h.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden";
-      document.body.appendChild(h);
+    if (!geoHostEl || !document.body.contains(geoHostEl)) {
+      geoHostEl = document.createElement("div");
+      geoHostEl.id = "geoHost";
+      geoHostEl.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden";
+      document.body.appendChild(geoHostEl);
     }
-    return h;
+    return geoHostEl;
   }
+  function geoDoneCount(r) { return (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0); }
   function geoDur(sec) {
     if (!isFinite(sec) || sec <= 0) return "—";
     sec = Math.round(sec);
     var m = Math.floor(sec / 60), s2 = sec % 60;
     if (m <= 0) return arD(s2) + " ث";
-    return arD(m) + " د " + (s2 ? arD(s2) + " ث" : "");
+    return arD(m) + " د" + (s2 ? " " + arD(s2) + " ث" : "");
   }
+  function geoNum(x) { return arD(Math.round(x * 10) / 10); }
   function geoRunStatus() {
     var r = geoRunGet();
     if (!r) {
       var m = ytGeoMap(), n = Object.keys(m).length;
       return n ? ("عندك " + arD(n) + " نتيجة محفوظة من فحص سابق") : "لسه ما بدأش";
     }
-    var total = r.q.length;
-    var ok = r.ok || 0, bl = r.blocked || 0, mi = r.missing || 0, un = r.unknown || 0;
+    var total = r.q.length, ok = r.ok || 0, bl = r.blocked || 0, mi = r.missing || 0, un = r.unknown || 0;
     var done = ok + bl + mi + un;
     var tail = " · شغال " + arD(ok) + " · محجوب " + arD(bl) + " · مش معروف " + arD(un);
     if (done >= total) return "خلص (جولة " + arD(r.round || 1) + ") — " + arD(total) + " فيديو" + tail;
     var el = Math.max(1, (Date.now() - (r.t0 || Date.now())) / 1000);
     var rate = done / el;
-    var rateTxt = rate > 0 ? (Math.round(rate * 10) / 10).toFixed(1).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[+d]; }) : "—";
     var eta = rate > 0 ? geoDur((total - done) / rate) : "—";
-    return (r.stopped ? "متوقف" : "شغال") + " — " + arD(done) + "/" + arD(total) + " · باقي " + arD(total - done) +
-      " · " + rateTxt + " عنصر/ثانية · الوقت المتوقع " + eta + tail;
+    return (r.stopped ? "متوقف" : "شغال") + " — اتحص " + arD(done) + "/" + arD(total) + " · باقي " + arD(total - done) +
+      " · " + (rate > 0 ? geoNum(rate) + " عنصر/ثانية" : "—") + " · الوقت المتوقع " + eta + tail;
   }
   function geoPaint() {
     var p = document.getElementById("geoProg");
     if (p) p.textContent = geoRunStatus();
     var b = document.getElementById("geoScan"), st = document.getElementById("geoStop");
-    var r = geoRunGet(), running = !!(r && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length);
-    if (b) b.textContent = (r && r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) ? "كمّل الفحص" : "افحص يوتيوب";
+    var r = geoRunGet(), running = !!(r && !r.stopped && geoDoneCount(r) < r.q.length);
+    if (b) b.textContent = (r && r.stopped && geoDoneCount(r) < r.q.length) ? "كمّل الفحص" : "افحص يوتيوب";
     if (st) st.disabled = !running;
+  }
+  function geoRecord(vid, st) {
+    var r = geoRunGet();
+    if (!r) return;
+    ytGeoSet(vid, st);
+    if (st === "ok") r.ok = (r.ok || 0) + 1;
+    else if (st === "blocked") r.blocked = (r.blocked || 0) + 1;
+    else if (st === "missing") r.missing = (r.missing || 0) + 1;
+    else r.unknown = (r.unknown || 0) + 1;
+    geoRunSet(r);
+    geoPaint();
+  }
+  function geoPump() {
+    if (!geoQueue) return;
+    var r = geoRunGet();
+    if (!r) return;
+    if (r.stopped) { geoBusy = false; return; }
+    for (var i = 0; i < geoPool.length; i++) {
+      var slot = geoPool[i];
+      if (slot.busy || !slot.pl || !slot.pl.loadVideoById) continue;
+      if (r.idx >= r.q.length) break;
+      var vid = r.q[r.idx];
+      r.idx = r.idx + 1;
+      geoRunSet(r);
+      slot.busy = true;
+      slot.cur = vid;
+      slot.tmo = setTimeout(function (sl, v) { return function () { geoFinish(sl, v, "unknown"); }; }(slot, vid), GEO_TMO);
+      try { slot.pl.loadVideoById(vid); slot.pl.playVideo(); } catch (e) { geoFinish(slot, vid, "unknown"); }
+    }
+    if (r.idx >= r.q.length && geoPool.every(function (x) { return !x.busy; })) geoRoundEnd();
+  }
+  function geoFinish(slot, vid, st) {
+    if (!slot || slot.cur !== vid) return;
+    try { clearTimeout(slot.tmo); } catch (e) {}
+    slot.cur = null;
+    slot.busy = false;
+    geoRecord(vid, st);
+    geoPump();
+  }
+  function geoRoundEnd() {
+    var r = geoRunGet();
+    if (!r) { geoBusy = false; return; }
+    if (!r.stopped && geoDoneCount(r) >= r.q.length && (r.unknown || 0) > 0 && (r.round || 1) < 2) {
+      var mm = ytGeoMap(), again = r.q.filter(function (v) { return mm[v] === "unknown"; });
+      if (again.length) {
+        geoRunSet({ q: again, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 2 });
+        geoQueue = again;
+        geoPump();
+        return;
+      }
+    }
+    geoBusy = false;
+    geoPaint();
+    if (document.getElementById("geoProg")) { try { render(); } catch (e) {} }
+  }
+  function geoBuildPool() {
+    var host = geoHost();
+    geoPool = [];
+    var built = 0;
+    for (var i = 0; i < GEO_POOL; i++) {
+      (function () {
+        var box = document.createElement("div");
+        host.appendChild(box);
+        var slot = { pl: null, busy: false, cur: null, tmo: null };
+        geoPool.push(slot);
+        try {
+          var pl = new window.YT.Player(box, {
+            width: 2, height: 2, videoId: "",
+            playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1 },
+            events: {
+              onReady: function (e) {
+                slot.pl = e.target;
+                try { e.target.mute(); } catch (er) {}
+                built++;
+                if (built === GEO_POOL) { geoBusy = true; geoPump(); }
+              },
+              onStateChange: function (e) {
+                if (!slot.cur) return;
+                if (e.data === 1 || e.data === 3) geoFinish(slot, slot.cur, "ok");
+              },
+              onError: function (e) {
+                if (!slot.cur) return;
+                var c = e && e.data;
+                var st = (c === 100) ? "missing" : ((c === 101 || c === 150) ? "blocked" : "unknown");
+                geoFinish(slot, slot.cur, st);
+              }
+            }
+          });
+          slot.pl = pl;
+        } catch (e) { built++; if (built === GEO_POOL) { geoBusy = true; geoPump(); } }
+      })();
+    }
   }
   function geoStart(force) {
     if (geoBusy) return;
     var r = geoRunGet();
-    if (r && !force && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) { geoResume(); return; }
+    if (r && !force && !r.stopped && geoDoneCount(r) < r.q.length) { geoResume(); return; }
     var ids = ytGeoItems(), map = ytGeoMap();
     var todo = ids.filter(function (v) { return !map[v]; });
-    if (!todo.length) { geoRunSet({ q: [], idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 1 }); geoPaint(); return; }
+    if (!todo.length) {
+      geoRunSet({ q: [], idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 1 });
+      geoPaint();
+      return;
+    }
     geoRunSet({ q: todo, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 1 });
     geoResume();
   }
   function geoResume() {
     var r = geoRunGet();
     if (!r || r.stopped || geoBusy) { geoPaint(); return; }
-    var __done = (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0);
-    if (__done >= r.q.length) { geoPaint(); return; }
-    geoBusy = true;
-    var host = geoHost();
-    var PAR = 12;
-    try {
-      var cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
-      if (cores < 4 || mem < 3) PAR = 8; else if (cores < 8 || mem < 4) PAR = 10;
-    } catch (e) { PAR = 10; }
-    var active = 0;
-    function next() {
-      r = geoRunGet() || r;
-      if (r.stopped || r.idx >= r.q.length) {
-        if (active === 0) {
-          geoBusy = false;
-          var d0 = (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0);
-          if (!r.stopped && d0 >= r.q.length && (r.unknown || 0) > 0 && (r.round || 1) < 2) {
-            var mm = ytGeoMap(), again = r.q.filter(function (v) { return mm[v] === "unknown"; });
-            if (again.length) {
-              geoRunSet({ q: again, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 2 });
-              geoResume();
-              return;
-            }
-          }
-          geoPaint();
-          if (document.getElementById("geoProg")) render();
-        }
-        return;
-      }
-      while (active < PAR && r.idx < r.q.length) { var __v = r.q[r.idx]; r.idx = r.idx + 1; geoRunSet(r); startOne(__v); }
-    }
-    function startOne(vid) {
-      active++;
-      var box = document.createElement("div");
-      host.appendChild(box);
-      var settled = false, pl = null;
-      function finish(st) {
-        if (settled) return;
-        settled = true;
-        active--;
-        var rr = geoRunGet() || r;
-        ytGeoSet(vid, st);
-        if (st === "ok") rr.ok = (rr.ok || 0) + 1;
-        else if (st === "blocked") rr.blocked = (rr.blocked || 0) + 1;
-        else if (st === "missing") rr.missing = (rr.missing || 0) + 1;
-        else rr.unknown = (rr.unknown || 0) + 1;
-        geoRunSet(rr);
-        geoPaint();
-        try { if (pl && pl.destroy) pl.destroy(); } catch (e) {}
-        try { box.remove(); } catch (e) {}
-        next();
-      }
-      var tmo = setTimeout(function () { finish("unknown"); }, 6000);
-      try {
-        pl = new window.YT.Player(box, {
-          width: 2, height: 2, videoId: vid,
-          playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1 },
-          events: {
-            onReady: function (e) { try { e.target.mute(); e.target.playVideo(); } catch (er) {} },
-            onStateChange: function (e) { if (e.data === 1 || e.data === 3) { clearTimeout(tmo); finish("ok"); } if (e.data === 5) { clearTimeout(tmo); finish("unknown"); } },
-            onError: function (e) { clearTimeout(tmo); var c = e && e.data; if (c === 100) finish("missing"); else if (c === 101 || c === 150) finish("blocked"); else finish("unknown"); }
-          }
-        });
-        geoActive.push(pl);
-      } catch (e) { clearTimeout(tmo); finish("unknown"); }
-    }
-    loadYT().then(next);
+    if (geoDoneCount(r) >= r.q.length) { geoPaint(); return; }
+    geoQueue = r.q;
+    if (geoPool.length === GEO_POOL && geoPool[0] && geoPool[0].pl) { geoBusy = true; geoPump(); return; }
+    loadYT().then(function () { geoBuildPool(); });
   }
   function geoStop() {
     var r = geoRunGet();
     if (!r) return;
     r.stopped = true;
     geoRunSet(r);
-    geoActive.forEach(function (pl) { try { if (pl && pl.destroy) pl.destroy(); } catch (e) {} });
-    geoActive = [];
+    geoPool.forEach(function (sl) { try { clearTimeout(sl.tmo); } catch (e) {} try { if (sl.pl && sl.pl.stopVideo) sl.pl.stopVideo(); } catch (e) {} sl.busy = false; sl.cur = null; });
     geoBusy = false;
-    var h = document.getElementById("geoHost");
-    if (h) { try { h.remove(); } catch (e) {} }
     geoPaint();
     try { render(); } catch (e) {}
   }
-  /* الاستكمال التلقائي: أول ما الصفحة تفتح أو ترجع للواجهة */
   function geoAutoResume() {
     var r = geoRunGet();
-    if (r && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) geoResume();
+    if (r && !r.stopped && geoDoneCount(r) < r.q.length) geoResume();
   }
   window.__geoAutoResume = geoAutoResume;
   document.addEventListener("visibilitychange", function () { if (!document.hidden) geoAutoResume(); });
