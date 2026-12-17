@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "517";
+  var VER = "518";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -2013,11 +2013,22 @@
     if (d && d.items) d.items = applyOverrides(key, d.items);
     return d;
   };
+  function sectionNameOf(it) {
+    try {
+      if (!it) return "";
+      if (it.kind === "play") return "مسرحيات";
+      if (it.kind === "series") return "مسلسلات";
+      if (it.grp) return "عمرو دياب";
+      if (it.kind === "pick") return "حلقات مختارة";
+      if (it.kind === "film") return (it.lang && it.lang !== "ar") ? "أفلام أجنبية" : (it.sec === "classic" ? "أفلام كلاسيكية" : "أفلام مصرية");
+      return "";
+    } catch (e) { return ""; }
+  }
   function trashItem(id) {
     var it = itemById(id);
     if (!it) return false;
     var del = delMap();
-    del[id] = { at: Date.now(), snap: { id: it.id, ar: it.ar, en: it.en, year: it.year, poster: it.poster, kind: it.kind, genre: it.genre, yt: it.yt, dm: it.dm, dur: it.dur } };
+    del[id] = { at: Date.now(), snap: { id: it.id, ar: it.ar, en: it.en, year: it.year, poster: it.poster, kind: it.kind, genre: it.genre, section: it.section || sectionNameOf(it), yt: it.yt, dm: it.dm, dur: it.dur } };
     write("del", del);
     var mov = movMap(); if (mov[id]) { delete mov[id]; write("mov", mov); }
     return true;
@@ -2135,9 +2146,12 @@
     }, true);
   })();
   function viewTrash() {
-    var del = delMap(), ids = Object.keys(del), dtr = dataTrashed();
+    var del = delMap(), ids = Object.keys(del);
+    if (!catalogReady()) ensureCatalog(CATALOGS, render);   /* عناصر السلة من الكتالوجات بتحتاج تحميل */
+    var dtr = dataTrashed();
     var total = ids.length + dtr.length;
-    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(total) + " عنصر · ترجّع أي حاجة لوحدها أو المحدد بس</span></div></div>";
+    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(total) + " عنصر · ترجّع أي حاجة لوحدها أو المحدد بس</span>" +
+      (catalogReady() ? "" : '<span style="color:#FBBF31">بيتحمّل…</span>') + "</div></div>";
     if (!total) {
       return h + '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>مفيش محذوفات</h3><p>أي حاجة تحذفها هتلاقيها هنا وتقدر ترجّعها.</p></div>';
     }
@@ -2158,7 +2172,7 @@
       h += '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
         (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : "") + "></div>" +
         '<div class="p-body"><div class="p-title">' + esc(it.ar || id) + "</div>" +
-        '<div class="p-sub">' + esc(it.genre || it.kind || "") + (dt ? " · " + esc(dt) : "") + "</div>" +
+        '<div class="p-sub">' + esc(it.section || it.genre || it.kind || "") + (dt ? " · " + esc(dt) : "") + "</div>" +
         '<div class="tr-acts"><button class="btn btn-soft" data-restore="' + id + '">استرجاع</button>' +
         '<button class="btn btn-soft danger" data-purge="' + id + '">حذف نهائي</button></div></div></div>';
     });
