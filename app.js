@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "633";
+  var VER = "634";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -653,9 +653,8 @@
     }
     var p = getProgress(it.id);
     /* الأرشيف أولًا: لو للعنصر ملف mp4 مباشر، شغّله في <video> حتى لو عنده يوتيوب (اليوتيوب يبقى احتياطي) */
-    var __ytOk = (it.geo === "ok" || it.geo === "verified");
-    /* يوتيوب متسجل شغال على جهاز المستخدم = المشغل الأول (بيبدأ فورًا) — الأرشيف احتياطي */
-    var yt = (!!it.yt && __ytOk) || (!!it.yt && !it.url);
+    /* السياسة الموحّدة: يوتيوب أول إلا لو متسجل محجوب — الأرشيف احتياطي صامت */
+    var yt = !!it.yt && it.geo !== "blocked";
     if (playUrl && /^https?:/i.test(playUrl)) { try { warmArchive(playUrl); } catch (e) {} }
     var seasons = it.seasons || null, curS = 1, curE = 1, playUrl = it.url, epTitle = "";
     if (seasons && seasons.length) {
@@ -667,7 +666,12 @@
       curE = epObj.n; playUrl = epObj.url;
       var eT = (epObj.t || "").trim();
       epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
-      if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); if ((epObj.geo === "ok" || epObj.geo === "verified") || !(playUrl && /^https?:/i.test(playUrl))) yt = true; }
+      if (epObj.yt && epObj.geo !== "blocked") {
+        var __epAlts = (it.alts || []).slice();
+        if (playUrl && /^https?:/i.test(playUrl)) __epAlts.push({ u: playUrl });
+        it = Object.assign({}, it, { yt: epObj.yt, url: "", alts: __epAlts });
+        yt = true;
+      }
     }
     // Use the existing browser-compatible derivative of the same Archive.org item.
     if (it.id === "ar-dananir.1940" && /\.avi$/i.test(playUrl || "")) playUrl = playUrl.replace(/\.avi$/i, ".mp4");
@@ -1952,6 +1956,7 @@
 
   /* ---------------- player quality ---------------- */
   var players = {};
+  try { window.__players = players; } catch (e0) {}
   try {
     var __seed = read("ytgeo", {}) || {};
     try { (ALLITEMS() || []).forEach(function (x) { if (x && x.geo === "ok" && x.yt && !__seed[x.yt]) __seed[x.yt] = "ok"; }); } catch (e1) {}
@@ -2119,9 +2124,9 @@
         if (!el || !document.body.contains(el)) { clearInterval(iv); return; }
         if (el.paused || el.ended) { lastMove = Date.now(); lastT = el.currentTime; return; }
         if (el.currentTime > lastT + 0.05) { lastT = el.currentTime; lastMove = Date.now(); if (!el.__clearedBad) { el.__clearedBad = 1; try { clearEmbBad(itemId || el.getAttribute("data-item")); } catch (e0) {} } }
-        if (Date.now() - t0 < 30000) return;
+        if (Date.now() - t0 < 20000) return;
         var hardErr = !!(el.error && el.error.code);
-        var stuck = (Date.now() - lastMove) > 30000;
+        var stuck = (Date.now() - lastMove) > 20000;
         if (hardErr || stuck) { clearInterval(iv); el.__watching = 0; try { window.__srcFail(el); } catch (e) {} }
       }, 1000);
     } catch (e) {}
