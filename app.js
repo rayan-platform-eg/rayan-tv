@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "531";
+  var VER = "532";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -266,6 +266,7 @@
     return '<a class="p-card" href="#/watch/' + encodeURIComponent(it.id) + sec + '">' +
       '<div class="poster' + (it.poster ? '' : ' ph') + '"' + (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : '') + '>' + (it.poster ? '' : '<span>' + esc(String(it.ar || '?').trim().charAt(0)) + '</span>') + '</div>' +
       (it.seasons ? "" : '<span class="p-badge">' + (it.subtitled ? "مترجم" : it.kind === "pick" ? "حلقة" : esc(it.genre)) + "</span>") +
+      (!it.url && (it.yt || it.alts) ? '<span class="p-badge yt-badge" style="inset:auto auto 8px 8px;background:#B3123C;color:#fff;font-size:10px">يفتح على يوتيوب</span>' : "") +
       '<div class="p-body"><div class="' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "p-title" : "p-title p-title-en") + '"' + (/[\u0600-\u06FF]/.test(it.ar || "") ? "" : ' dir="ltr" lang="en"') + '>' + esc(it.ar) + '</div>' +
       (it.en && it.en !== it.ar ? '<div class="p-en" lang="en" dir="ltr">' + esc(it.en) + '</div>' : "") +
       '<div class="p-sub">' + esc(sub) + "</div></div>" +
@@ -1644,7 +1645,13 @@
             if (opts.fastQ) boostQuality(e.target);
             try { if (S.speed && S.speed !== 1) e.target.setPlaybackRate(S.speed); } catch (err) {}
           },
-          onStateChange: function (e) { if (e.data === 1) { window.__PLAYED = 1; } if (e.data === 0 && opts.onEnded) opts.onEnded(); },
+          onStateChange: function (e) {
+            if (e.data === 1) {
+              window.__PLAYED = 1;
+              try { if (opts.itemId) { var sm = read("srcok", {}); sm[opts.itemId] = "yt:" + vid; write("srcok", sm); } } catch (e9) {}
+            }
+            if (e.data === 0 && opts.onEnded) opts.onEnded();
+          },
           onError: function (e) {
             window.__PLAYED = 0;
             var code = e && e.data;
