@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "632";
+  var VER = "633";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -653,7 +653,9 @@
     }
     var p = getProgress(it.id);
     /* الأرشيف أولًا: لو للعنصر ملف mp4 مباشر، شغّله في <video> حتى لو عنده يوتيوب (اليوتيوب يبقى احتياطي) */
-    var yt = !!it.yt && !it.url;
+    var __ytOk = (it.geo === "ok" || it.geo === "verified");
+    /* يوتيوب متسجل شغال على جهاز المستخدم = المشغل الأول (بيبدأ فورًا) — الأرشيف احتياطي */
+    var yt = (!!it.yt && __ytOk) || (!!it.yt && !it.url);
     if (playUrl && /^https?:/i.test(playUrl)) { try { warmArchive(playUrl); } catch (e) {} }
     var seasons = it.seasons || null, curS = 1, curE = 1, playUrl = it.url, epTitle = "";
     if (seasons && seasons.length) {
@@ -665,7 +667,7 @@
       curE = epObj.n; playUrl = epObj.url;
       var eT = (epObj.t || "").trim();
       epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
-      if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); if (!(playUrl && /^https?:/i.test(playUrl))) yt = true; }
+      if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); if ((epObj.geo === "ok" || epObj.geo === "verified") || !(playUrl && /^https?:/i.test(playUrl))) yt = true; }
     }
     // Use the existing browser-compatible derivative of the same Archive.org item.
     if (it.id === "ar-dananir.1940" && /\.avi$/i.test(playUrl || "")) playUrl = playUrl.replace(/\.avi$/i, ".mp4");
@@ -1403,8 +1405,7 @@
     var out = [], seen = {};
     ALLITEMS().forEach(function (x) {
       if (!x || !x.yt || seen[x.yt]) return;
-      if (x.url && /^https?:/i.test(x.url)) return;   /* مصدره الأساسي أرشيف — مش محتاج فحص يوتيوب */
-      if (x.geo === "ok") return;                      /* متسجل شغال من فحص المستخدم */
+      if (x.geo === "ok" || x.geo === "verified") return;   /* متسجل شغال من فحص المستخدم */
       seen[x.yt] = 1;
       out.push(x.yt);
     });
