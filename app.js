@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "613";
+  var VER = "614";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -30,7 +30,9 @@
       if (!x) return false;
       if (x.offline === true) return false;
       if (x.trashed === true && !keepSet()[x.id]) return false;
-      return x.geo !== "blocked" && x.geo !== "pending" && x.geo !== "unverified";
+      if (x.geo === "blocked" || x.geo === "pending" || x.geo === "unverified") return false;
+      try { if (x.yt && !x.url && (window.__YTGEO || {})[x.yt] === "blocked") return false; } catch (e) {}
+      return true;
     });
   }
   function vEpisodes() { return verifiedOnly(SERIES).reduce(function (n, x) { return n + (x.seasons || []).reduce(function (m, se) { return m + (se.eps || []).length; }, 0); }, 0); }
@@ -1305,9 +1307,120 @@
       '<div><span>القنوات</span><b>' + (CHANNELS.length) + ' قناة · ' + (LIVECH.length) + ' قناة بث مستمر</b></div>' +
       '<div><span>المصادر</span><b>قنوات رسمية وأرشيف الإنترنت</b></div>' +
       '</div></div>';
+    h += '<div class="set-card" style="margin:16px"><div class="sc-t">فحص يوتيوب من جهازك</div>' +
+      '<p style="margin:6px 0 10px;color:#48566b;font-size:14px;line-height:1.6">يوتيوب بيحجب ناس في مصر من غير ما يبان من السيرفر. الفحص ده بيشغّل الفيديوهات من جهازك انت في الخلفية (بدون صوت) ويعرف المحجوب، وبعدين يخفيه من القوائم.</p>' +
+      '<div class="sc-a"><button class="btn btn-solid" id="geoScan">افحص يوتيوب</button>' +
+      '<button class="btn btn-soft" id="geoExport">صدّر النتيجة</button>' +
+      '<button class="btn btn-soft" id="geoClear">امسح النتيجة</button></div>' +
+      '<div id="geoProg" style="margin-top:10px;font-size:14px;color:#0A4C8F"></div></div>';
     h += '<div class="note" style="margin:16px">مفيش محتوى مقرصن. كل الأفلام والقنوات من مصادر رسمية، وأي عنصر مش متحقق مايتنشرش.</div>';
     return h;
   }
+  /* ---------- فاحص حجب يوتيوب من جهاز المستخدم ---------- */
+  function ytGeoMap() { try { return read("ytgeo", {}) || {}; } catch (e) { return {}; } }
+  function ytGeoSet(id, st) { try { var m = ytGeoMap(); m[id] = st; write("ytgeo", m); } catch (e) {} }
+  function ytGeoItems() {
+    var out = [], seen = {};
+    ALLITEMS().forEach(function (x) {
+      if (!x || !x.yt || seen[x.yt]) return;
+      seen[x.yt] = 1;
+      out.push(x.yt);
+    });
+    return out;
+  }
+  var geoRunning = false;
+  function ytGeoScan() {
+    if (geoRunning) return;
+    var ids = ytGeoItems(), map = ytGeoMap();
+    var todo = ids.filter(function (v) { return !map[v]; });
+    var done = ids.length - todo.length;
+    var prog = document.getElementById("geoProg");
+    function paint(txt) { if (prog) prog.textContent = txt; }
+    if (!todo.length) { paint("خلص كل حاجة — مفيش فيديوهات جديدة تتفحص (" + ids.length + " فيديو)"); return; }
+    geoRunning = true;
+    var host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden";
+    document.body.appendChild(host);
+    var idx = 0, active = 0, PAR = 3, ok = 0, blocked = 0;
+    function next() {
+      if (idx >= todo.length && active === 0) {
+        geoRunning = false;
+        try { host.remove(); } catch (e) {}
+        paint("خلص: " + done + " + " + todo.length + " = " + ids.length + " فيديو · شغال " + ok + " · محجوب " + blocked);
+        render();
+        return;
+      }
+      while (active < PAR && idx < todo.length) {
+        startOne(todo[idx++]);
+      }
+    }
+    function startOne(vid) {
+      active++;
+      var box = document.createElement("div");
+      host.appendChild(box);
+      var settled = false, pl = null;
+      function finish(st) {
+        if (settled) return;
+        settled = true;
+        active--;
+        if (st === "blocked") blocked++; else if (st === "ok") ok++;
+        ytGeoSet(vid, st);
+        done++;
+        paint("اتفحص " + done + " / " + ids.length + " · شغال " + ok + " · محجوب " + blocked);
+        try { if (pl && pl.destroy) pl.destroy(); } catch (e) {}
+        try { box.remove(); } catch (e) {}
+        next();
+      }
+      var tmo = setTimeout(function () { finish("unknown"); }, 14000);
+      try {
+        pl = new window.YT.Player(box, {
+          width: 2, height: 2, videoId: vid,
+          playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1 },
+          events: {
+            onReady: function (e) { try { e.target.mute(); e.target.playVideo(); } catch (er) {} },
+            onStateChange: function (e) {
+              if (e.data === 1 || e.data === 3) { clearTimeout(tmo); finish("ok"); }
+              if (e.data === 5) { clearTimeout(tmo); finish("unknown"); }
+            },
+            onError: function (e) {
+              clearTimeout(tmo);
+              var c = e && e.data;
+              if (c === 100) finish("missing");
+              else if (c === 101 || c === 150) finish("blocked");
+              else finish("unknown");
+            }
+          }
+        });
+      } catch (e) { clearTimeout(tmo); finish("unknown"); }
+    }
+    paint("بيبدأ… " + todo.length + " فيديو");
+    loadYT().then(next);
+  }
+  function ytGeoExport() {
+    var m = ytGeoMap(), out = { at: new Date().toISOString(), count: Object.keys(m).length, geo: m };
+    try {
+      var b = new Blob([JSON.stringify(out)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = "rayan-tv-ytgeo.json";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { a.remove(); }, 800);
+      var p2 = document.getElementById("geoProg");
+      if (p2) p2.textContent = "الملف نزل على جهازك (" + out.count + " نتيجة)";
+    } catch (e) {}
+  }
+  function ytGeoClear() { try { write("ytgeo", {}); } catch (e) {} var p3 = document.getElementById("geoProg"); if (p3) p3.textContent = "اتمسحت النتائج"; render(); }
+  function bindGeo() {
+    var a = document.getElementById("geoScan"), b = document.getElementById("geoExport"), c = document.getElementById("geoClear");
+    if (a) a.onclick = ytGeoScan;
+    if (b) b.onclick = ytGeoExport;
+    if (c) c.onclick = ytGeoClear;
+    var m = ytGeoMap(), n = Object.keys(m).length;
+    var p = document.getElementById("geoProg");
+    if (p && n) p.textContent = "عندك " + n + " نتيجة محفوظة من فحص سابق";
+  }
+  window.__bindGeo = bindGeo;
   function bindSettings() {
     var rows = document.querySelectorAll("[data-set]");
     rows.forEach(function (b) {
@@ -1558,6 +1671,7 @@
 
   /* ---------------- player quality ---------------- */
   var players = {};
+  try { window.__YTGEO = read("ytgeo", {}) || {}; } catch (e) { window.__YTGEO = {}; }
   var ytReady = null;
   function loadYT() {
     if (ytReady) return ytReady;
@@ -2139,7 +2253,7 @@
       document.addEventListener("fullscreenchange", paintFs);
       document.addEventListener("webkitfullscreenchange", paintFs);
     }
-    bindTapPlay(); bindInfinite(); bindSwipe(); restoreMini();
+    bindTapPlay(); bindInfinite(); bindSwipe(); restoreMini(); if (window.__bindGeo) window.__bindGeo();
     if (document.querySelector("[data-set]")) bindSettings();
     if (!window.__soundBound) {
       window.__soundBound = 1;
