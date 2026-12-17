@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "513";
+  var VER = "514";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1232,7 +1232,12 @@
   function viewSettings() {
     ensureCatalog(CATALOGS, render);
     var h = '<div class="page-head"><h1>الإعدادات</h1><div class="sub"><span>كل خيار هنا بيشتغل فعلًا وبيفضل محفوظ</span></div></div>';
-    h += '<div class="set-group"><h2>المكتبة</h2><a class="set-row" href="#/trash" style="display:block;padding:12px 0;font-weight:700">المحذوفات — استرجاع أي حاجة حذفتها</a></div>';
+    h += '<div class="set-group"><h2>المكتبة</h2><a class="set-row" href="#/trash" style="display:flex;align-items:center;gap:12px;padding:14px 0;font-weight:700;text-decoration:none">' +
+      '<span class="trash-ico" style="display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:#B3123C14;color:#B3123C">' +
+      '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/></svg></span>' +
+      '<span style="flex:1"><span style="display:block">سلة المحذوفات</span>' +
+      '<span style="display:block;font-weight:500;font-size:13px;opacity:.7">استرجاع أي عنصر لوحده — قسمه الأصلي بيتحفظ</span></span>' +
+      '<span class="pill">' + arD(delMap ? Object.keys(delMap()).length + dataTrashed().length : 0) + '</span></a></div>';
     h += '<div class="set-group"><h2>المشاهدة</h2>' +
       optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
       optRow("سرعة التشغيل", "بتتطبق على كل مشغل بيفتح بعد كده", [["0.75", "×٠٫٧٥"], ["1", "عادي"], ["1.25", "×١٫٢٥"], ["1.5", "×١٫٥"], ["2", "×٢"]], String(S.speed), "speed") +
