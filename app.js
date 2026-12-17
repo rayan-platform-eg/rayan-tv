@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "564";
+  var VER = "565";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1933,28 +1933,59 @@
     }, { rootMargin: "600px" });
     io.observe(sentinel);
   }
+  var __ytQ = [], __ytLoading = false;
+  function loadYT(cb) {
+    if (window.YT && window.YT.Player) { try { cb(); } catch (_) {} return; }
+    __ytQ.push(cb);
+    if (__ytLoading) return;
+    __ytLoading = true;
+    var tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+    window.onYouTubeIframeAPIReady = function () {
+      var q = __ytQ; __ytQ = [];
+      q.forEach(function (f) { try { f(); } catch (_) {} });
+    };
+  }
+  function chDead(ch) {
+    var st = document.getElementById("plStage");
+    if (!st || !ch) return;
+    var ytl = ch.vid ? "https://www.youtube.com/watch?v=" + ch.vid : (ch.yid ? "https://www.youtube.com/channel/" + ch.yid + "/live" : "");
+    st.innerHTML = '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span>' +
+      '<h2>القناة غير متاحة الآن</h2><p>' + esc(ch.name || "") + (ch.catName ? " · " + esc(ch.catName) : "") + '</p>' +
+      '<div class="pl-off-btns">' +
+      '<a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a>' +
+      (ytl ? '<a class="btn btn-ghost" href="' + ytl + '" target="_blank" rel="noopener">افتح البث على يوتيوب</a>' : "") +
+      '<a class="btn btn-soft" href="#/channel/' + ch.id + '?force=1&r=' + Date.now() + '">جرّب تاني</a>' +
+      '</div></div>';
+  }
   function watchChannelFrame() {
     var f = document.getElementById("ytFrame");
     if (!f) return;
-    var played = false, failed = false;
-    function onMsg(e) {
+    var ch = chById(LASTCH) || null;
+    var started = false, dead = false;
+    var timer = setTimeout(function () { if (!started && !dead) { dead = true; chDead(ch); } }, 12000);
+    loadYT(function () {
+      if (dead) return;
       try {
-        var d = (typeof e.data === "string") ? JSON.parse(e.data) : e.data;
-        if (!d || !d.event) return;
-        if (d.event === "onReady" || d.event === "onStateChange" || d.event === "initialDelivery") played = true;
-        if (d.event === "onError") { failed = true; played = false; }
+        new YT.Player(f, {
+          events: {
+            onReady: function () {},
+            onStateChange: function (e) {
+              if (e && (e.data === 1 || e.data === 3)) { started = true; clearTimeout(timer); }
+            },
+            onError: function () { dead = true; clearTimeout(timer); chDead(ch); }
+          }
+        });
       } catch (_) {}
-    }
-    window.addEventListener("message", onMsg);
-    try { f.contentWindow.postMessage('{"event":"listening","id":"ytFrame","channel":"widget"}', "*"); } catch (_) {}
-    setTimeout(function () { window.removeEventListener("message", onMsg); }, 15000);
+    });
     var btn = document.getElementById("chRetryBtn");
     if (btn) btn.onclick = function (e) {
       e.stopPropagation();
-      played = false;
-      var bar = document.getElementById("chRetry");
-      if (bar) bar.hidden = true;
+      started = false; dead = false;
+      try { clearTimeout(timer); } catch (_) {}
       f.src = f.src.replace(/[&?]r=\d+/, "") + (f.src.indexOf("?") >= 0 ? "&" : "?") + "r=" + Date.now();
+      timer = setTimeout(function () { if (!started && !dead) { dead = true; chDead(ch); } }, 12000);
     };
   }
   function bind() {
