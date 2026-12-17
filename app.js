@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "607";
+  var VER = "608";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -680,7 +680,12 @@
     }
     var h = yt
       ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + encodeURIComponent(it.id) + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
-      : (it.dm ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="dm:' + it.dm + '" data-item="' + esc(it.id) + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + esc(it.poster || ("https://www.dailymotion.com/thumbnail/video/" + it.dm)) + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span></button></div>' : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__vidErr&&window.__vidErr(this)" onplay="window.__vidWatch&&window.__vidWatch(this)" controls playsinline preload="metadata" poster="' + (it.poster || (it.yt ? "https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg" : "")) + '">' +
+      : (it.dm ? '<div class="player-wrap fade-in has-card"><div class="src-card">' +
+        '<div class="sc-poster" style="background-image:url(\'' + esc(it.poster || ("https://www.dailymotion.com/thumbnail/video/" + it.dm)) + '\')"></div>' +
+        '<div class="sc-t">الإعلان ده مش متاح جوه الموقع دلوقتي</div>' +
+        '<p>ديلي موشن رافض يشغّله مدمَّج. تقدر تفتحه على ديلي موشن مباشرة.</p>' +
+        '<div class="sc-a"><a class="btn btn-solid" href="https://www.dailymotion.com/video/' + it.dm + '" target="_blank" rel="noopener">افتحه على ديلي موشن</a>' +
+        '<a class="btn btn-soft" href="#/amr">رجّعني للكليبات</a></div></div></div>' : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__vidErr&&window.__vidErr(this)" onplay="window.__vidWatch&&window.__vidWatch(this)" controls playsinline preload="metadata" poster="' + (it.poster || (it.yt ? "https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg" : "")) + '">' +
         '<source src="' + playUrl + '" type="video/mp4">' +
         (it.subsAr ? '<track kind="subtitles" srclang="ar" label="عربي" src="' + esc(it.subsAr) + '" default>' : "") +
         "</video></div>");
