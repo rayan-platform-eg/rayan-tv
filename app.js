@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "537";
+  var VER = "538";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -642,7 +642,8 @@
       return notFound();
     }
     var p = getProgress(it.id);
-    var yt = !!it.yt;
+    /* الأرشيف أولًا: لو للعنصر ملف mp4 مباشر، شغّله في <video> حتى لو عنده يوتيوب (اليوتيوب يبقى احتياطي) */
+    var yt = !!it.yt && !it.url;
     var seasons = it.seasons || null, curS = 1, curE = 1, playUrl = it.url, epTitle = "";
     if (seasons && seasons.length) {
       var q = parseHash().q;
