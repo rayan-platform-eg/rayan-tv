@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "626";
+  var VER = "627";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1427,8 +1427,9 @@
       var m = ytGeoMap(), n = Object.keys(m).length;
       return n ? ("عندك " + arD(n) + " نتيجة محفوظة من فحص سابق") : "لسه ما بدأش";
     }
-    var done = r.idx, total = r.q.length;
-    if (r.idx >= total) return "خلص — " + arD(total) + " فيديو · شغال " + arD(r.ok) + " · محجوب " + arD(r.blocked) + " · مش موجود " + arD(r.missing || 0);
+    var total = r.q.length;
+    var done = (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0);
+    if (done >= total) return "خلص — " + arD(total) + " فيديو · شغال " + arD(r.ok) + " · محجوب " + arD(r.blocked) + " · مش موجود " + arD(r.missing || 0);
     if (r.stopped) return "متوقف — " + arD(done) + "/" + arD(total);
     return "شغال — " + arD(done) + "/" + arD(total) + " · محجوب " + arD(r.blocked);
   }
@@ -1436,14 +1437,14 @@
     var p = document.getElementById("geoProg");
     if (p) p.textContent = geoRunStatus();
     var b = document.getElementById("geoScan"), st = document.getElementById("geoStop");
-    var r = geoRunGet(), running = !!(r && !r.stopped && r.idx < r.q.length);
-    if (b) b.textContent = (r && r.stopped && r.idx < r.q.length) ? "كمّل الفحص" : "افحص يوتيوب";
+    var r = geoRunGet(), running = !!(r && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length);
+    if (b) b.textContent = (r && r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) ? "كمّل الفحص" : "افحص يوتيوب";
     if (st) st.disabled = !running;
   }
   function geoStart(force) {
     if (geoBusy) return;
     var r = geoRunGet();
-    if (r && !force && !r.stopped && r.idx < r.q.length) { geoResume(); return; }
+    if (r && !force && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) { geoResume(); return; }
     var ids = ytGeoItems(), map = ytGeoMap();
     var todo = ids.filter(function (v) { return !map[v]; });
     if (!todo.length) { geoRunSet({ q: [], idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now() }); geoPaint(); return; }
@@ -1452,14 +1453,16 @@
   }
   function geoResume() {
     var r = geoRunGet();
-    if (!r || r.stopped || r.idx >= r.q.length || geoBusy) { geoPaint(); return; }
+    if (!r || r.stopped || geoBusy) { geoPaint(); return; }
+    var __done = (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0);
+    if (__done >= r.q.length) { geoPaint(); return; }
     geoBusy = true;
     var host = geoHost();
     var PAR = 3, active = 0;
     function next() {
       r = geoRunGet() || r;
       if (r.stopped || r.idx >= r.q.length) { if (active === 0) { geoBusy = false; geoPaint(); if (document.getElementById("geoProg")) render(); } return; }
-      while (active < PAR && r.idx < r.q.length) { startOne(r.q[r.idx]); }
+      while (active < PAR && r.idx < r.q.length) { var __v = r.q[r.idx]; r.idx = r.idx + 1; geoRunSet(r); startOne(__v); }
     }
     function startOne(vid) {
       active++;
@@ -1472,7 +1475,6 @@
         active--;
         var rr = geoRunGet() || r;
         ytGeoSet(vid, st);
-        rr.idx = (rr.idx || 0) + 1;
         if (st === "ok") rr.ok = (rr.ok || 0) + 1;
         else if (st === "blocked") rr.blocked = (rr.blocked || 0) + 1;
         else if (st === "missing") rr.missing = (rr.missing || 0) + 1;
@@ -1515,7 +1517,7 @@
   /* الاستكمال التلقائي: أول ما الصفحة تفتح أو ترجع للواجهة */
   function geoAutoResume() {
     var r = geoRunGet();
-    if (r && !r.stopped && r.idx < r.q.length) geoResume();
+    if (r && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) geoResume();
   }
   window.__geoAutoResume = geoAutoResume;
   document.addEventListener("visibilitychange", function () { if (!document.hidden) geoAutoResume(); });
