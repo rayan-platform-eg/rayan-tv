@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "627";
+  var VER = "628";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1325,7 +1325,7 @@
       '<div><span>المصادر</span><b>قنوات رسمية وأرشيف الإنترنت</b></div>' +
       '</div></div>';
     h += '<div class="set-card" style="margin:16px"><div class="sc-t">فحص يوتيوب من جهازك</div>' +
-      '<p style="margin:6px 0 10px;color:#48566b;font-size:14px;line-height:1.6">يوتيوب بيحجب ناس في مصر من غير ما يبان من السيرفر. الفحص ده بيشغّل الفيديوهات من جهازك انت في الخلفية (بدون صوت) ويعرف المحجوب، وبعدين يخفيه من القوائم.</p>' +
+      '<p style="margin:6px 0 10px;color:#48566b;font-size:14px;line-height:1.6">يوتيوب بيحجب ناس في مصر من غير ما يبان من السيرفر. الفحص ده بيشغّل الفيديوهات من جهازك في الخلفية (بدون صوت) ويعرف المحجوب. بيكمّل لوحده لو خرجت من الصفحة أو قفلت التطبيق ورجعت، واللي مالوش رد بيتسجل «مش معروف» وبيتعاد في جولة تانية — مش بيتخفي بالشك.</p>' +
       '<div class="sc-a"><button class="btn btn-solid" id="geoScan">افحص يوتيوب</button>' +
       '<button class="btn btn-soft" id="geoStop">إيقاف</button>' +
       '<button class="btn btn-soft" id="geoExport">صدّر النتيجة</button>' +
@@ -1396,11 +1396,12 @@
   }
   window.__attachSubOverlay = attachSubOverlay;
   function ytGeoMap() { try { return read("ytgeo", {}) || {}; } catch (e) { return {}; } }
-  function ytGeoSet(id, st) { try { var m = ytGeoMap(); m[id] = st; write("ytgeo", m); } catch (e) {} }
+  function ytGeoSet(id, st) { try { var m = ytGeoMap(); m[id] = st; write("ytgeo", m); window.__YTGEO = m; } catch (e) {} }
   function ytGeoItems() {
     var out = [], seen = {};
     ALLITEMS().forEach(function (x) {
       if (!x || !x.yt || seen[x.yt]) return;
+      if (x.url && /^https?:/i.test(x.url)) return;   /* مصدره الأساسي أرشيف — مش محتاج فحص يوتيوب */
       seen[x.yt] = 1;
       out.push(x.yt);
     });
@@ -1421,6 +1422,13 @@
     }
     return h;
   }
+  function geoDur(sec) {
+    if (!isFinite(sec) || sec <= 0) return "—";
+    sec = Math.round(sec);
+    var m = Math.floor(sec / 60), s2 = sec % 60;
+    if (m <= 0) return arD(s2) + " ث";
+    return arD(m) + " د " + (s2 ? arD(s2) + " ث" : "");
+  }
   function geoRunStatus() {
     var r = geoRunGet();
     if (!r) {
@@ -1428,10 +1436,16 @@
       return n ? ("عندك " + arD(n) + " نتيجة محفوظة من فحص سابق") : "لسه ما بدأش";
     }
     var total = r.q.length;
-    var done = (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0);
-    if (done >= total) return "خلص — " + arD(total) + " فيديو · شغال " + arD(r.ok) + " · محجوب " + arD(r.blocked) + " · مش موجود " + arD(r.missing || 0);
-    if (r.stopped) return "متوقف — " + arD(done) + "/" + arD(total);
-    return "شغال — " + arD(done) + "/" + arD(total) + " · محجوب " + arD(r.blocked);
+    var ok = r.ok || 0, bl = r.blocked || 0, mi = r.missing || 0, un = r.unknown || 0;
+    var done = ok + bl + mi + un;
+    var tail = " · شغال " + arD(ok) + " · محجوب " + arD(bl) + " · مش معروف " + arD(un);
+    if (done >= total) return "خلص (جولة " + arD(r.round || 1) + ") — " + arD(total) + " فيديو" + tail;
+    var el = Math.max(1, (Date.now() - (r.t0 || Date.now())) / 1000);
+    var rate = done / el;
+    var rateTxt = rate > 0 ? (Math.round(rate * 10) / 10).toFixed(1).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[+d]; }) : "—";
+    var eta = rate > 0 ? geoDur((total - done) / rate) : "—";
+    return (r.stopped ? "متوقف" : "شغال") + " — " + arD(done) + "/" + arD(total) + " · باقي " + arD(total - done) +
+      " · " + rateTxt + " عنصر/ثانية · الوقت المتوقع " + eta + tail;
   }
   function geoPaint() {
     var p = document.getElementById("geoProg");
@@ -1447,8 +1461,8 @@
     if (r && !force && !r.stopped && ((r.ok||0)+(r.blocked||0)+(r.missing||0)+(r.unknown||0)) < r.q.length) { geoResume(); return; }
     var ids = ytGeoItems(), map = ytGeoMap();
     var todo = ids.filter(function (v) { return !map[v]; });
-    if (!todo.length) { geoRunSet({ q: [], idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now() }); geoPaint(); return; }
-    geoRunSet({ q: todo, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now() });
+    if (!todo.length) { geoRunSet({ q: [], idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 1 }); geoPaint(); return; }
+    geoRunSet({ q: todo, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 1 });
     geoResume();
   }
   function geoResume() {
@@ -1458,10 +1472,31 @@
     if (__done >= r.q.length) { geoPaint(); return; }
     geoBusy = true;
     var host = geoHost();
-    var PAR = 3, active = 0;
+    var PAR = 12;
+    try {
+      var cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+      if (cores < 4 || mem < 3) PAR = 8; else if (cores < 8 || mem < 4) PAR = 10;
+    } catch (e) { PAR = 10; }
+    var active = 0;
     function next() {
       r = geoRunGet() || r;
-      if (r.stopped || r.idx >= r.q.length) { if (active === 0) { geoBusy = false; geoPaint(); if (document.getElementById("geoProg")) render(); } return; }
+      if (r.stopped || r.idx >= r.q.length) {
+        if (active === 0) {
+          geoBusy = false;
+          var d0 = (r.ok || 0) + (r.blocked || 0) + (r.missing || 0) + (r.unknown || 0);
+          if (!r.stopped && d0 >= r.q.length && (r.unknown || 0) > 0 && (r.round || 1) < 2) {
+            var mm = ytGeoMap(), again = r.q.filter(function (v) { return mm[v] === "unknown"; });
+            if (again.length) {
+              geoRunSet({ q: again, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now(), t0: Date.now(), round: 2 });
+              geoResume();
+              return;
+            }
+          }
+          geoPaint();
+          if (document.getElementById("geoProg")) render();
+        }
+        return;
+      }
       while (active < PAR && r.idx < r.q.length) { var __v = r.q[r.idx]; r.idx = r.idx + 1; geoRunSet(r); startOne(__v); }
     }
     function startOne(vid) {
@@ -1485,7 +1520,7 @@
         try { box.remove(); } catch (e) {}
         next();
       }
-      var tmo = setTimeout(function () { finish("unknown"); }, 14000);
+      var tmo = setTimeout(function () { finish("unknown"); }, 6000);
       try {
         pl = new window.YT.Player(box, {
           width: 2, height: 2, videoId: vid,
