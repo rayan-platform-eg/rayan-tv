@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "516";
+  var VER = "517";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1050,10 +1050,14 @@
       }
     }
     var badMap = read("embbad", {});
-    var badN = d.items.filter(function (x) { return badMap[x.id]; }).length;
-    var hideBad = !!read("hidebad", false);
+    /* العلامة بتتشال بعد 14 يوم: فشل مؤقت ميشلش العنوان للأبد */
+    var badCut = Date.now() - 14 * 86400000;
+    Object.keys(badMap).forEach(function (k) { var e = badMap[k]; if (!e || !e.t || e.t < badCut) delete badMap[k]; });
+    var badTotal = d.items.filter(function (x) { return badMap[x.id]; }).length;
+    var hideBad = !!read("hidebad", false) && badTotal > 0;
+    if (hideBad) d.items = d.items.filter(function (x) { return !badMap[x.id]; });
+    var badN = badTotal;
     if (badN) {
-      if (hideBad) d.items = d.items.filter(function (x) { return !badMap[x.id]; });
       var hideChip = '<div class="chips wrap-chips" style="margin-top:12px"><a class="chip ' + (hideBad ? "on" : "") + '" href="#" data-hidebad="1">' +
         (hideBad ? "بيخفي اللي مش بيشتغل عندك (" + arD(badN) + ") — رجّعهم" : "اخفِ اللي مش بيشتغل عندي (" + arD(badN) + ")") + "</a></div>";
     } else { var hideChip = ""; }
@@ -1081,7 +1085,9 @@
     var playsFolder = ""; /* مسرح مصر اتشال بالكامل — قسم المسرحيات بيعرض المسرحيات بس */
     h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
-      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span></div></div>" + hideChip + playsFolder + amrTiles;
+      (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span>" +
+      (hideBad && badN ? '<span style="color:#FBBF31">' + arD(badN) + " مخفي (مش بيشتغل عندك)</span>" : "") +
+      "</div></div>" + hideChip + playsFolder + amrTiles;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length && !amrTiles) {
