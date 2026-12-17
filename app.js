@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "534";
+  var VER = "535";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1591,6 +1591,16 @@
   function itemByIdLoose(id) {
     try { return (ALLITEMS() || []).filter(function (x) { return x.id === id; })[0] || null; } catch (e) { return null; }
   }
+  function __vidWatch(el, itemId) {
+    try {
+      var t0 = Date.now();
+      var iv = setInterval(function () {
+        if (!el || !document.body.contains(el)) { clearInterval(iv); return; }
+        if (el.currentTime > 0.3 && !el.paused) { clearInterval(iv); return; }
+        if (Date.now() - t0 > 6000) { clearInterval(iv); try { window.__srcFail(el); } catch (e) {} }
+      }, 700);
+    } catch (e) {}
+  }
   window.__srcFail = function (el) {
     try {
       var id = el.getAttribute("data-item"), it = itemByIdLoose(id);
@@ -1643,10 +1653,50 @@
           onReady: function (e) {
             if (opts.fastQ) boostQuality(e.target);
             try { if (S.speed && S.speed !== 1) e.target.setPlaybackRate(S.speed); } catch (err) {}
+            try {
+              if (window.__ytWatch) clearTimeout(window.__ytWatch);
+              window.__ytWatch = setTimeout(function () {
+                var st = -9;
+                try { st = players[host.id] && players[host.id].getPlayerState ? players[host.id].getPlayerState() : -9; } catch (e8) { st = -9; }
+                if (st === 1 || st === 3) return;
+                try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (e7) {}
+                host.innerHTML = "";
+                var it2 = null; try { it2 = itemByIdLoose(opts.itemId); } catch (e6) {}
+                var list2 = it2 ? itemAltList(it2) : [], at2 = -1;
+                for (var k2 = 0; k2 < list2.length; k2++) { if (list2[k2] === "yt:" + vid) { at2 = k2; break; } }
+                var nx2 = (at2 >= 0 ? at2 : (opts.altIdx || 0)) + 1;
+                if (nx2 < list2.length) {
+                  var s2 = list2[nx2];
+                  if (s2.indexOf("yt:") === 0) mountPlayer(host, s2.slice(3), Object.assign({}, opts, { nocookie: false, altIdx: nx2 }));
+                  else {
+                    var v2 = document.createElement("video");
+                    v2.controls = true; v2.playsInline = true; v2.autoplay = true; v2.preload = "metadata";
+                    v2.setAttribute("data-item", it2.id); v2.setAttribute("data-si", String(nx2));
+                    v2.onerror = function () { window.__srcFail(v2); };
+                    if (it2.poster) v2.poster = it2.poster;
+                    v2.src = s2.replace(/^url:/, "");
+                    host.appendChild(v2);
+                    __vidWatch(v2, it2.id);
+                  }
+                } else {
+                  var anyYt = it2 ? (it2.yt || (list2.filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3)) : "";
+                  if (anyYt) {
+                    try { toast("هنفتحه على يوتيوب"); } catch (e5) {}
+                    setTimeout(function () {
+                      var ua = navigator.userAgent || "";
+                      location.href = /Android/i.test(ua)
+                        ? "intent://watch?v=" + anyYt + "#Intent;package=com.google.android.youtube;scheme=https;end"
+                        : "https://www.youtube.com/watch?v=" + anyYt;
+                    }, 900);
+                  }
+                }
+              }, 6000);
+            } catch (e0) {}
           },
           onStateChange: function (e) {
             if (e.data === 1) {
               window.__PLAYED = 1;
+              if (window.__ytWatch) { clearTimeout(window.__ytWatch); window.__ytWatch = null; }
               try { if (opts.itemId) { var sm = read("srcok", {}); sm[opts.itemId] = "yt:" + vid; write("srcok", sm); } } catch (e9) {}
             }
             if (e.data === 0 && opts.onEnded) opts.onEnded();
@@ -1654,6 +1704,7 @@
           onError: function (e) {
             window.__PLAYED = 0;
             var code = e && e.data;
+            if (window.__ytWatch) { clearTimeout(window.__ytWatch); window.__ytWatch = null; }
             if (!opts.nocookie) {
               /* first failure: retry once on youtube-nocookie before telling the viewer anything */
               try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (er) {}
