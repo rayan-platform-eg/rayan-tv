@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "512";
+  var VER = "513";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -10,8 +10,10 @@
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
   function keepSet() { try { return read("keep", {}); } catch (e) { return {}; } }
+  function purgeSet() { try { return read("purge", {}); } catch (e) { return {}; } }
   function dataTrashed() {
-    return ALLITEMS().filter(function (x) { return x && x.trashed === true && !keepSet()[x.id]; });
+    var pu = purgeSet();
+    return ALLITEMS().filter(function (x) { return x && x.trashed === true && !keepSet()[x.id] && !pu[x.id]; });
   }
   function verifiedOnly(list) {
     // items built before the geo flag existed (d-modern / d-classic / d-series) carry no
@@ -2123,28 +2125,51 @@
   })();
   function viewTrash() {
     var del = delMap(), ids = Object.keys(del), dtr = dataTrashed();
-    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(ids.length + dtr.length) + " عنصر</span></div></div>";
-    if (!ids.length && !dtr.length) {
+    var total = ids.length + dtr.length;
+    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(total) + " عنصر · ترجّع أي حاجة لوحدها أو المحدد بس</span></div></div>";
+    if (!total) {
       return h + '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>مفيش محذوفات</h3><p>أي حاجة تحذفها هتلاقيها هنا وتقدر ترجّعها.</p></div>';
     }
-    h += '<div class="grid c3 stagger">' + dtr.map(function (it) {
-      return '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
+    h += '<div class="actions" style="margin:10px 0"><button class="btn btn-soft" id="restoreSel" disabled>استرجاع المحدد</button><span class="pill" id="selCount">٠ محدد</span></div>';
+    h += '<div class="grid c3 stagger">';
+    dtr.forEach(function (it) {
+      h += '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
         (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : "") + "></div>" +
         '<div class="p-body"><div class="p-title">' + esc(it.ar || it.id) + "</div>" +
-        '<div class="tr-acts"><button class="btn btn-soft" data-keep="' + esc(it.id) + '">استرجاع</button></div></div></div>';
-    }).join("") + ids.map(function (id) {
+        '<div class="p-sub">' + esc(it.section || "أفلام أجنبية") + (it.trashedAt ? " · " + esc(it.trashedAt) : "") + "</div>" +
+        '<label class="pill" style="display:inline-flex;gap:6px;margin:6px 0"><input type="checkbox" class="tr-sel" value="' + esc(it.id) + '"> تحديد</label>' +
+        '<div class="tr-acts"><button class="btn btn-soft" data-keep="' + esc(it.id) + '">استرجاع</button>' +
+        '<button class="btn btn-soft danger" data-pdrag="' + esc(it.id) + '">حذف نهائي</button></div></div></div>';
+    });
+    ids.forEach(function (id) {
       var e = del[id] || {}, it = e.snap || {};
-      return '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
+      var dt = e.at ? new Date(e.at).toISOString().slice(0, 10) : "";
+      h += '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
         (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : "") + "></div>" +
         '<div class="p-body"><div class="p-title">' + esc(it.ar || id) + "</div>" +
+        '<div class="p-sub">' + esc(it.genre || it.kind || "") + (dt ? " · " + esc(dt) : "") + "</div>" +
         '<div class="tr-acts"><button class="btn btn-soft" data-restore="' + id + '">استرجاع</button>' +
         '<button class="btn btn-soft danger" data-purge="' + id + '">حذف نهائي</button></div></div></div>';
-    }).join("") + "</div>";
+    });
+    h += "</div>";
     return h;
   }
   document.addEventListener("click", function (e) {
     var k = e.target && e.target.closest ? e.target.closest("[data-keep]") : null;
     if (k) { var ks = keepSet(); ks[k.getAttribute("data-keep")] = 1; write("keep", ks); render(); toast("رجع للقسم"); return; }
+    var pd = e.target && e.target.closest ? e.target.closest("[data-pdrag]") : null;
+    if (pd) {
+      if (window.confirm("حذف نهائي؟ العنصر مش هيرجع تاني على الجهاز ده.")) {
+        var ps = purgeSet(); ps[pd.getAttribute("data-pdrag")] = 1; write("purge", ps); render();
+      }
+      return;
+    }
+    var rs = e.target && e.target.closest ? e.target.closest("#restoreSel") : null;
+    if (rs) {
+      var ks2 = keepSet();
+      [].slice.call(document.querySelectorAll(".tr-sel:checked")).forEach(function (cb) { ks2[cb.value] = 1; });
+      write("keep", ks2); render(); toast("اترجّعوا"); return;
+    }
     var r = e.target && e.target.closest ? e.target.closest("[data-restore]") : null;
     if (r) { restoreItem(r.getAttribute("data-restore")); render(); toast("رجع"); return; }
     var p = e.target && e.target.closest ? e.target.closest("[data-purge]") : null;
