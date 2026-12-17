@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "603";
+  var VER = "604";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1902,6 +1902,13 @@
     var fail = function () {
       if (done) return;
       done = true;
+      if (window.__ytBlocked && window.__ytBlocked[cid || vid]) {
+        var pb0 = document.getElementById("pblock");
+        if (pb0) pb0.hidden = true;
+        var h0 = document.getElementById("ytHost") || document.getElementById("tvHost") || stage;
+        if (h0) { try { h0.innerHTML = ""; } catch (e0) {} ytBlockCard(h0, cid, vid); }
+        return;
+      }
       var pb = document.getElementById("pblock");
       if (pb) pb.hidden = false;
       try {
