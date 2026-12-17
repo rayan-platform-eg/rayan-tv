@@ -801,3 +801,9 @@ html[data-theme="dark"]{--gold:#FFD25C}
 .src-card.yt-block p{color:#dbe7f7}
 
 .player-wrap.has-card{min-height:0;background:none;padding:0}
+
+.player-wrap{position:relative}
+.ldr{position:absolute;inset:auto 0 0 0;top:0;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(8,20,38,.55);color:#fff;font-size:15px;border-radius:12px;pointer-events:none;z-index:3}
+.ldr[hidden]{display:none}
+.ldr b{font-weight:700}
+.ldr span{font-variant-numeric:tabular-nums;opacity:.85}

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "612";
+  var VER = "613";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -652,6 +652,7 @@
     var p = getProgress(it.id);
     /* الأرشيف أولًا: لو للعنصر ملف mp4 مباشر، شغّله في <video> حتى لو عنده يوتيوب (اليوتيوب يبقى احتياطي) */
     var yt = !!it.yt && !it.url;
+    if (playUrl && /^https?:/i.test(playUrl)) { try { warmArchive(playUrl); } catch (e) {} }
     var seasons = it.seasons || null, curS = 1, curE = 1, playUrl = it.url, epTitle = "";
     if (seasons && seasons.length) {
       var q = parseHash().q;
@@ -685,7 +686,7 @@
         '<div class="sc-t">الإعلان ده مش متاح جوه الموقع دلوقتي</div>' +
         '<p>ديلي موشن رافض يشغّله مدمَّج. تقدر تفتحه على ديلي موشن مباشرة.</p>' +
         '<div class="sc-a"><a class="btn btn-solid" href="https://www.dailymotion.com/video/' + it.dm + '" target="_blank" rel="noopener">افتحه على ديلي موشن</a>' +
-        '<a class="btn btn-soft" href="#/amr">رجّعني للكليبات</a></div></div></div>' : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__vidErr&&window.__vidErr(this)" onplay="window.__vidWatch&&window.__vidWatch(this)" controls playsinline preload="metadata" poster="' + (it.poster || (it.yt ? "https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg" : "")) + '">' +
+        '<a class="btn btn-soft" href="#/amr">رجّعني للكليبات</a></div></div></div>' : '<div class="player-wrap fade-in"><div class="ldr" id="ldr"><b>بيحمّل…</b><span>0%</span></div><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__vidErr&&window.__vidErr(this)" onplay="window.__vidWatch&&window.__vidWatch(this)" onprogress="window.__ldr&&window.__ldr(this)" ontimeupdate="window.__ldr&&window.__ldr(this)" controls playsinline preload="auto" poster="' + (it.poster || (it.yt ? "https://i.ytimg.com/vi/" + it.yt + "/hqdefault.jpg" : "")) + '">' +
         '<source src="' + playUrl + '" type="video/mp4">' +
         (it.subsAr ? '<track kind="subtitles" srclang="ar" label="عربي" src="' + esc(it.subsAr) + '" default>' : "") +
         "</video></div>");
@@ -1590,6 +1591,47 @@
     var d = pb.querySelector(".pb-code");
     if (d) d.textContent = (code ? "كود الخطأ: " + code + " · " : "") + (window.__triedText ? window.__triedText(window.__curItem || "") : "");
   }
+  /* تسخين الاتصال بالأرشيف قبل ما المستخدم يدوس تشغيل: preconnect + Range صغير وبيتكنسل */
+  function warmArchive(u) {
+    try {
+      if (!u || !/^https?:/i.test(u) || window.__warmed === u) return;
+      window.__warmed = u;
+      var m = u.match(/^https?:\/\/([^\/]+)/i);
+      var hosts = [];
+      if (m) hosts.push(m[1]);
+      if (/archive\.org/i.test(u)) hosts.push("archive.org");
+      hosts.forEach(function (h) {
+        if (!h) return;
+        if (document.querySelector('link[rel="preconnect"][href="https://' + h + '"]')) return;
+        var l = document.createElement("link");
+        l.rel = "preconnect"; l.href = "https://" + h; l.crossOrigin = "anonymous";
+        document.head.appendChild(l);
+        var d2 = document.createElement("link");
+        d2.rel = "dns-prefetch"; d2.href = "https://" + h;
+        document.head.appendChild(d2);
+      });
+      if (window.AbortController) {
+        var ac = new AbortController();
+        fetch(u, { headers: { Range: "bytes=0-2097151" }, signal: ac.signal, mode: "cors" })
+          .then(function () { setTimeout(function () { try { ac.abort(); } catch (e) {} }, 2000); })
+          .catch(function () {});
+      }
+    } catch (e) {}
+  }
+  /* مؤشر تحميل حقيقي: نسبة من buffered، ويختفي أول ما الصورة تتحرك */
+  window.__ldr = function (v) {
+    try {
+      var box = document.getElementById("ldr");
+      if (!box) return;
+      var d = v.duration;
+      var b = 0;
+      if (v.buffered && v.buffered.length && d) b = v.buffered.end(v.buffered.length - 1) / d;
+      var pct = Math.max(0, Math.min(100, Math.round(b * 100)));
+      var span = box.querySelector("span");
+      if (span) span.textContent = pct + "%";
+      if (v.currentTime > 0.05) box.hidden = true;
+    } catch (e) {}
+  };
   window.__ytBlocked = window.__ytBlocked || {};
   function ytBlockCard(host, itemId, vid) {
     try {
