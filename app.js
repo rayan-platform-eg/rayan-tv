@@ -2,19 +2,24 @@
 (function () {
   "use strict";
 
-  var VER = "511";
+  var VER = "512";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
   var LIVE_EMBED = false;
   var ALLCH = DATA.channels || [];
   function notPend(list) { return (list || []).filter(function (x) { return x && x.geo !== "pending" && x.geo !== "blocked"; }); }
+  function keepSet() { try { return read("keep", {}); } catch (e) { return {}; } }
+  function dataTrashed() {
+    return ALLITEMS().filter(function (x) { return x && x.trashed === true && !keepSet()[x.id]; });
+  }
   function verifiedOnly(list) {
     // items built before the geo flag existed (d-modern / d-classic / d-series) carry no
     // "geo" at all: they are shown. Only an explicit blocked / pending / unverified hides one.
     return (list || []).filter(function (x) {
       if (!x) return false;
       if (x.offline === true) return false;
+      if (x.trashed === true && !keepSet()[x.id]) return false;
       return x.geo !== "blocked" && x.geo !== "pending" && x.geo !== "unverified";
     });
   }
@@ -2117,12 +2122,17 @@
     }, true);
   })();
   function viewTrash() {
-    var del = delMap(), ids = Object.keys(del);
-    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(ids.length) + " عنصر</span></div></div>";
-    if (!ids.length) {
+    var del = delMap(), ids = Object.keys(del), dtr = dataTrashed();
+    var h = '<div class="page-head"><h1>المحذوفات</h1><div class="sub"><span>' + arD(ids.length + dtr.length) + " عنصر</span></div></div>";
+    if (!ids.length && !dtr.length) {
       return h + '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>مفيش محذوفات</h3><p>أي حاجة تحذفها هتلاقيها هنا وتقدر ترجّعها.</p></div>';
     }
-    h += '<div class="grid c3 stagger">' + ids.map(function (id) {
+    h += '<div class="grid c3 stagger">' + dtr.map(function (it) {
+      return '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
+        (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : "") + "></div>" +
+        '<div class="p-body"><div class="p-title">' + esc(it.ar || it.id) + "</div>" +
+        '<div class="tr-acts"><button class="btn btn-soft" data-keep="' + esc(it.id) + '">استرجاع</button></div></div></div>';
+    }).join("") + ids.map(function (id) {
       var e = del[id] || {}, it = e.snap || {};
       return '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
         (it.poster ? ' data-bg="url(\'' + smallPoster(it.poster) + '\')"' : "") + "></div>" +
@@ -2133,6 +2143,8 @@
     return h;
   }
   document.addEventListener("click", function (e) {
+    var k = e.target && e.target.closest ? e.target.closest("[data-keep]") : null;
+    if (k) { var ks = keepSet(); ks[k.getAttribute("data-keep")] = 1; write("keep", ks); render(); toast("رجع للقسم"); return; }
     var r = e.target && e.target.closest ? e.target.closest("[data-restore]") : null;
     if (r) { restoreItem(r.getAttribute("data-restore")); render(); toast("رجع"); return; }
     var p = e.target && e.target.closest ? e.target.closest("[data-purge]") : null;
