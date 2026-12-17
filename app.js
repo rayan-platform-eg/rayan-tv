@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "618";
+  var VER = "619";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -665,7 +665,7 @@
       curE = epObj.n; playUrl = epObj.url;
       var eT = (epObj.t || "").trim();
       epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
-      if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); yt = true; }
+      if (epObj.yt) { it = Object.assign({}, it, { yt: epObj.yt, url: "" }); if (!(playUrl && /^https?:/i.test(playUrl))) yt = true; }
     }
     // Use the existing browser-compatible derivative of the same Archive.org item.
     if (it.id === "ar-dananir.1940" && /\.avi$/i.test(playUrl || "")) playUrl = playUrl.replace(/\.avi$/i, ".mp4");
