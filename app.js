@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "535";
+  var VER = "536";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -671,7 +671,7 @@
     }
     var h = yt
       ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + encodeURIComponent(it.id) + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
-      : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__srcFail&&window.__srcFail(this)" controls playsinline preload="metadata" poster="' + it.poster + '">' +
+      : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__srcFail&&window.__srcFail(this)" onloadstart="window.__vidWatch&&window.__vidWatch(this)" controls playsinline preload="metadata" poster="' + it.poster + '">' +
         '<source src="' + playUrl + '" type="video/mp4">' +
         (it.subsAr ? '<track kind="subtitles" srclang="ar" label="عربي" src="' + esc(it.subsAr) + '" default>' : "") +
         "</video></div>";
