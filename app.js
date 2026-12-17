@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "634";
+  var VER = "635";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -666,10 +666,11 @@
       curE = epObj.n; playUrl = epObj.url;
       var eT = (epObj.t || "").trim();
       epTitle = "الموسم " + (seasonLabel(it, curS)) + " · " + (eT && eT.indexOf("الحلقة") === 0 ? eT : "الحلقة " + curE);
-      if (epObj.yt && epObj.geo !== "blocked") {
+      var __epYt = epObj.yt || epObj.ytbak;
+      if (__epYt && epObj.geo !== "blocked") {
         var __epAlts = (it.alts || []).slice();
         if (playUrl && /^https?:/i.test(playUrl)) __epAlts.push({ u: playUrl });
-        it = Object.assign({}, it, { yt: epObj.yt, url: "", alts: __epAlts });
+        it = Object.assign({}, it, { yt: __epYt, url: "", alts: __epAlts });
         yt = true;
       }
     }
