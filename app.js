@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "625";
+  var VER = "626";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1327,6 +1327,7 @@
     h += '<div class="set-card" style="margin:16px"><div class="sc-t">فحص يوتيوب من جهازك</div>' +
       '<p style="margin:6px 0 10px;color:#48566b;font-size:14px;line-height:1.6">يوتيوب بيحجب ناس في مصر من غير ما يبان من السيرفر. الفحص ده بيشغّل الفيديوهات من جهازك انت في الخلفية (بدون صوت) ويعرف المحجوب، وبعدين يخفيه من القوائم.</p>' +
       '<div class="sc-a"><button class="btn btn-solid" id="geoScan">افحص يوتيوب</button>' +
+      '<button class="btn btn-soft" id="geoStop">إيقاف</button>' +
       '<button class="btn btn-soft" id="geoExport">صدّر النتيجة</button>' +
       '<button class="btn btn-soft" id="geoClear">امسح النتيجة</button></div>' +
       '<div id="geoProg" style="margin-top:10px;font-size:14px;color:#0A4C8F"></div></div>';
@@ -1405,31 +1406,60 @@
     });
     return out;
   }
-  var geoRunning = false;
-  function ytGeoScan() {
-    if (geoRunning) return;
+  /* ---------- فاحص يوتيوب: بيشتغل في الخلفية ويكمّل لوحده ---------- */
+  var GEO_RUN_KEY = "ytgeo_run";
+  var geoBusy = false, geoActive = [];
+  function geoRunGet() { try { var v = JSON.parse(localStorage.getItem(GEO_RUN_KEY) || "null"); return v && v.q ? v : null; } catch (e) { return null; } }
+  function geoRunSet(o) { try { localStorage.setItem(GEO_RUN_KEY, JSON.stringify(o)); } catch (e) {} }
+  function geoHost() {
+    var h = document.getElementById("geoHost");
+    if (!h) {
+      h = document.createElement("div");
+      h.id = "geoHost";
+      h.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden";
+      document.body.appendChild(h);
+    }
+    return h;
+  }
+  function geoRunStatus() {
+    var r = geoRunGet();
+    if (!r) {
+      var m = ytGeoMap(), n = Object.keys(m).length;
+      return n ? ("عندك " + arD(n) + " نتيجة محفوظة من فحص سابق") : "لسه ما بدأش";
+    }
+    var done = r.idx, total = r.q.length;
+    if (r.idx >= total) return "خلص — " + arD(total) + " فيديو · شغال " + arD(r.ok) + " · محجوب " + arD(r.blocked) + " · مش موجود " + arD(r.missing || 0);
+    if (r.stopped) return "متوقف — " + arD(done) + "/" + arD(total);
+    return "شغال — " + arD(done) + "/" + arD(total) + " · محجوب " + arD(r.blocked);
+  }
+  function geoPaint() {
+    var p = document.getElementById("geoProg");
+    if (p) p.textContent = geoRunStatus();
+    var b = document.getElementById("geoScan"), st = document.getElementById("geoStop");
+    var r = geoRunGet(), running = !!(r && !r.stopped && r.idx < r.q.length);
+    if (b) b.textContent = (r && r.stopped && r.idx < r.q.length) ? "كمّل الفحص" : "افحص يوتيوب";
+    if (st) st.disabled = !running;
+  }
+  function geoStart(force) {
+    if (geoBusy) return;
+    var r = geoRunGet();
+    if (r && !force && !r.stopped && r.idx < r.q.length) { geoResume(); return; }
     var ids = ytGeoItems(), map = ytGeoMap();
     var todo = ids.filter(function (v) { return !map[v]; });
-    var done = ids.length - todo.length;
-    var prog = document.getElementById("geoProg");
-    function paint(txt) { if (prog) prog.textContent = txt; }
-    if (!todo.length) { paint("خلص كل حاجة — مفيش فيديوهات جديدة تتفحص (" + ids.length + " فيديو)"); return; }
-    geoRunning = true;
-    var host = document.createElement("div");
-    host.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden";
-    document.body.appendChild(host);
-    var idx = 0, active = 0, PAR = 3, ok = 0, blocked = 0;
+    if (!todo.length) { geoRunSet({ q: [], idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now() }); geoPaint(); return; }
+    geoRunSet({ q: todo, idx: 0, ok: 0, blocked: 0, missing: 0, unknown: 0, stopped: false, at: Date.now() });
+    geoResume();
+  }
+  function geoResume() {
+    var r = geoRunGet();
+    if (!r || r.stopped || r.idx >= r.q.length || geoBusy) { geoPaint(); return; }
+    geoBusy = true;
+    var host = geoHost();
+    var PAR = 3, active = 0;
     function next() {
-      if (idx >= todo.length && active === 0) {
-        geoRunning = false;
-        try { host.remove(); } catch (e) {}
-        paint("خلص: " + done + " + " + todo.length + " = " + ids.length + " فيديو · شغال " + ok + " · محجوب " + blocked);
-        render();
-        return;
-      }
-      while (active < PAR && idx < todo.length) {
-        startOne(todo[idx++]);
-      }
+      r = geoRunGet() || r;
+      if (r.stopped || r.idx >= r.q.length) { if (active === 0) { geoBusy = false; geoPaint(); if (document.getElementById("geoProg")) render(); } return; }
+      while (active < PAR && r.idx < r.q.length) { startOne(r.q[r.idx]); }
     }
     function startOne(vid) {
       active++;
@@ -1440,10 +1470,15 @@
         if (settled) return;
         settled = true;
         active--;
-        if (st === "blocked") blocked++; else if (st === "ok") ok++;
+        var rr = geoRunGet() || r;
         ytGeoSet(vid, st);
-        done++;
-        paint("اتفحص " + done + " / " + ids.length + " · شغال " + ok + " · محجوب " + blocked);
+        rr.idx = (rr.idx || 0) + 1;
+        if (st === "ok") rr.ok = (rr.ok || 0) + 1;
+        else if (st === "blocked") rr.blocked = (rr.blocked || 0) + 1;
+        else if (st === "missing") rr.missing = (rr.missing || 0) + 1;
+        else rr.unknown = (rr.unknown || 0) + 1;
+        geoRunSet(rr);
+        geoPaint();
         try { if (pl && pl.destroy) pl.destroy(); } catch (e) {}
         try { box.remove(); } catch (e) {}
         next();
@@ -1455,24 +1490,38 @@
           playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1 },
           events: {
             onReady: function (e) { try { e.target.mute(); e.target.playVideo(); } catch (er) {} },
-            onStateChange: function (e) {
-              if (e.data === 1 || e.data === 3) { clearTimeout(tmo); finish("ok"); }
-              if (e.data === 5) { clearTimeout(tmo); finish("unknown"); }
-            },
-            onError: function (e) {
-              clearTimeout(tmo);
-              var c = e && e.data;
-              if (c === 100) finish("missing");
-              else if (c === 101 || c === 150) finish("blocked");
-              else finish("unknown");
-            }
+            onStateChange: function (e) { if (e.data === 1 || e.data === 3) { clearTimeout(tmo); finish("ok"); } if (e.data === 5) { clearTimeout(tmo); finish("unknown"); } },
+            onError: function (e) { clearTimeout(tmo); var c = e && e.data; if (c === 100) finish("missing"); else if (c === 101 || c === 150) finish("blocked"); else finish("unknown"); }
           }
         });
+        geoActive.push(pl);
       } catch (e) { clearTimeout(tmo); finish("unknown"); }
     }
-    paint("بيبدأ… " + todo.length + " فيديو");
     loadYT().then(next);
   }
+  function geoStop() {
+    var r = geoRunGet();
+    if (!r) return;
+    r.stopped = true;
+    geoRunSet(r);
+    geoActive.forEach(function (pl) { try { if (pl && pl.destroy) pl.destroy(); } catch (e) {} });
+    geoActive = [];
+    geoBusy = false;
+    var h = document.getElementById("geoHost");
+    if (h) { try { h.remove(); } catch (e) {} }
+    geoPaint();
+    try { render(); } catch (e) {}
+  }
+  /* الاستكمال التلقائي: أول ما الصفحة تفتح أو ترجع للواجهة */
+  function geoAutoResume() {
+    var r = geoRunGet();
+    if (r && !r.stopped && r.idx < r.q.length) geoResume();
+  }
+  window.__geoAutoResume = geoAutoResume;
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) geoAutoResume(); });
+  window.addEventListener("focus", function () { geoAutoResume(); });
+  window.addEventListener("load", function () { setTimeout(geoAutoResume, 1200); });
+  function ytGeoScan() { geoStart(false); }
   function ytGeoExport() {
     var m = ytGeoMap(), out = { at: new Date().toISOString(), count: Object.keys(m).length, geo: m };
     try {
@@ -1484,20 +1533,20 @@
       a.click();
       setTimeout(function () { a.remove(); }, 800);
       var p2 = document.getElementById("geoProg");
-      if (p2) p2.textContent = "الملف نزل على جهازك (" + out.count + " نتيجة)";
+      if (p2) p2.textContent = "الملف نزل على جهازك (" + arD(out.count) + " نتيجة)";
     } catch (e) {}
   }
-  function ytGeoClear() { try { write("ytgeo", {}); } catch (e) {} var p3 = document.getElementById("geoProg"); if (p3) p3.textContent = "اتمسحت النتائج"; render(); }
+  function ytGeoClear() { try { write("ytgeo", {}); localStorage.removeItem(GEO_RUN_KEY); } catch (e) {} var p3 = document.getElementById("geoProg"); if (p3) p3.textContent = "اتمسحت النتائج"; render(); }
   function bindGeo() {
-    var a = document.getElementById("geoScan"), b = document.getElementById("geoExport"), c = document.getElementById("geoClear");
+    var a = document.getElementById("geoScan"), b = document.getElementById("geoExport"), c = document.getElementById("geoClear"), st = document.getElementById("geoStop");
     if (a) a.onclick = ytGeoScan;
+    if (st) st.onclick = geoStop;
     if (b) b.onclick = ytGeoExport;
     if (c) c.onclick = ytGeoClear;
-    var m = ytGeoMap(), n = Object.keys(m).length;
-    var p = document.getElementById("geoProg");
-    if (p && n) p.textContent = "عندك " + n + " نتيجة محفوظة من فحص سابق";
+    geoPaint();
   }
   window.__bindGeo = bindGeo;
+  window.__geoStatus = geoRunStatus;
   function bindSettings() {
     var rows = document.querySelectorAll("[data-set]");
     rows.forEach(function (b) {
@@ -1713,8 +1762,54 @@
     setTab(seg[0] || "home");
     setBack(seg[0] || "");
     bind();
+    if (seg[0] === "settings") foldSettings();
     paintCacheVer();
   }
+  var __openGroup = -1;
+  function foldSettings() {
+    var app = document.getElementById("app");
+    if (!app) return;
+    var groups = [].slice.call(app.querySelectorAll(".set-group, .set-card"));
+    groups.forEach(function (g, i) {
+      if (g.getAttribute("data-folded") === "1") return;
+      var head = g.querySelector("h2") || g.querySelector(".sc-t");
+      if (!head) return;
+      var body = document.createElement("div");
+      body.className = "set-body";
+      var nodes = [], n = head.nextSibling;
+      while (n) { var nx = n.nextSibling; nodes.push(n); n = nx; }
+      nodes.forEach(function (x) { body.appendChild(x); });
+      g.appendChild(body);
+      head.classList.add("set-head");
+      head.setAttribute("role", "button");
+      head.setAttribute("tabindex", "0");
+      head.setAttribute("aria-expanded", "false");
+      var ch = document.createElement("span");
+      ch.className = "fold-chev";
+      ch.textContent = "‹";
+      ch.style.cssText = "display:inline-block;transition:transform .18s;opacity:.55;font-size:18px;margin-inline-start:8px";
+      head.appendChild(ch);
+      g.setAttribute("data-folded", "1");
+      body.hidden = true;
+      function toggle() {
+        var open = body.hidden;
+        [].slice.call(app.querySelectorAll(".set-body")).forEach(function (bb) {
+          if (bb === body) return;
+          bb.hidden = true;
+          var hh = bb.parentNode.querySelector(".set-head");
+          if (hh) { hh.setAttribute("aria-expanded", "false"); var cc = hh.querySelector(".fold-chev"); if (cc) cc.style.transform = ""; }
+        });
+        body.hidden = !open;
+        head.setAttribute("aria-expanded", open ? "true" : "false");
+        ch.style.transform = open ? "rotate(-90deg)" : "";
+        __openGroup = open ? i : -1;
+      }
+      head.addEventListener("click", toggle);
+      head.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
+      if (i === __openGroup) toggle();
+    });
+  }
+  window.__foldSettings = foldSettings;
   function paintCacheVer() {
     var el = document.getElementById("cacheVer");
     if (!el || !window.caches || !caches.keys) return;
