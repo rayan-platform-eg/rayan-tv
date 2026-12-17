@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "527";
+  var VER = "528";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1064,7 +1064,8 @@
     var badCut = Date.now() - 14 * 86400000;
     Object.keys(badMap).forEach(function (k) { var e = badMap[k]; if (!e || !e.t || e.t < badCut) delete badMap[k]; });
     var badTotal = d.items.filter(function (x) { return badMap[x.id]; }).length;
-    var hideBad = !!read("hidebad", false) && badTotal > 0;
+    /* أي عنصر فشلت كل مصادره بيتشال من العرض تلقائيًا — ويرجع من «مش شغال» في الإعدادات */
+    var hideBad = badTotal > 0;
     if (hideBad) d.items = d.items.filter(function (x) { return !badMap[x.id]; });
     var badN = badTotal;
     if (badN) {
@@ -1259,7 +1260,7 @@
       h += '<div class="set-group"><h2>مش شغال عندك (' + arD(badIds.length) + ')</h2>' +
         badIds.slice(0, 30).map(function (bid) {
           var bi = itemByIdLoose(bid) || {};
-          return '<div class="set-row"><div class="set-lbl"><b>' + esc(bi.ar || bid) + '</b><span>' + esc(sectionNameOf(bi) || "مصدره مش شغال") + '</span></div></div>';
+          return '<div class="set-row"><div class="set-lbl"><b>' + esc(bi.ar || bid) + '</b><span>' + esc(sectionNameOf(bi) || "مصدره مش شغال") + '</span></div><div class="chips set-opts"><button class="chip" data-clearbad="' + esc(bid) + '">رجّعه للتجربة</button></div></div>';
         }).join("") +
         '<div class="set-row"><div class="set-lbl"><span>دي عناوين جربتها ومشتغلتش عندك — بندوّرلها على مصدر تاني.</span></div></div></div>';
     }
@@ -2271,6 +2272,8 @@
     return h;
   }
   document.addEventListener("click", function (e) {
+    var cb = e.target && e.target.closest ? e.target.closest("[data-clearbad]") : null;
+    if (cb) { var bm = read("embbad", {}); delete bm[cb.getAttribute("data-clearbad")]; write("embbad", bm); render(); toast("هنعيد تجربته"); return; }
     var k = e.target && e.target.closest ? e.target.closest("[data-keep]") : null;
     if (k) { var ks = keepSet(); ks[k.getAttribute("data-keep")] = 1; write("keep", ks); render(); toast("رجع للقسم"); return; }
     var pd = e.target && e.target.closest ? e.target.closest("[data-pdrag]") : null;
