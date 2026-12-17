@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "637";
+  var VER = "638";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -665,6 +665,8 @@
     /* الأرشيف أولًا: لو للعنصر ملف mp4 مباشر، شغّله في <video> حتى لو عنده يوتيوب (اليوتيوب يبقى احتياطي) */
     /* السياسة الموحّدة: يوتيوب أول إلا لو متسجل محجوب — الأرشيف احتياطي صامت */
     var yt = !!it.yt && it.geo !== "blocked";
+    /* العناصر اللي ليها ترجمة عربية: الأرشيف أول عشان <track> يظهر مضمون */
+    if (it.subsAr && it.url && /^https?:/i.test(it.url)) yt = false;
     if (playUrl && /^https?:/i.test(playUrl)) { try { warmArchive(playUrl); } catch (e) {} }
     var seasons = it.seasons || null, curS = 1, curE = 1, playUrl = it.url, epTitle = "";
     if (seasons && seasons.length) {
