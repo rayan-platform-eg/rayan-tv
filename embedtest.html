@@ -1,0 +1,24 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><title>embed test</title></head>
+<body style="font-family:monospace;background:#111;color:#eee">
+<div id="log"></div>
+<div id="hosts"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+var IDS=(location.search.match(/ids=([^&]+)/)||[,""])[1].split(",").filter(Boolean);
+var RES={}, pending=IDS.length;
+function log(t){document.getElementById("log").textContent+=t+"\n";}
+window.onYouTubeIframeAPIReady=function(){
+  IDS.forEach(function(id){
+    var d=document.createElement("div"); d.id="h_"+id; d.style.width="320px"; d.style.height="180px";
+    document.getElementById("hosts").appendChild(d);
+    var done=false;
+    var p=new YT.Player("h_"+id,{height:180,width:320,videoId:id,playerVars:{origin:location.origin,rel:0},
+      events:{
+        onReady:function(){ setTimeout(function(){ if(!done){ RES[id]="ready"; finish(); } },4000); },
+        onError:function(e){ done=true; RES[id]="err"+e.data; finish(); }
+      }});
+  });
+};
+function finish(){ pending--; if(pending<=0){ log(JSON.stringify(RES)); document.title="DONE "+JSON.stringify(RES); } }
+setTimeout(function(){ if(!Object.keys(RES).length) log("timeout "+JSON.stringify(RES)); }, 25000);
+</script></body></html>
