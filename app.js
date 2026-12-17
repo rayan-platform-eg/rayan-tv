@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "518";
+  var VER = "519";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -12,8 +12,16 @@
   function keepSet() { try { return read("keep", {}); } catch (e) { return {}; } }
   function purgeSet() { try { return read("purge", {}); } catch (e) { return {}; } }
   function dataTrashed() {
-    var pu = purgeSet();
-    return ALLITEMS().filter(function (x) { return x && x.trashed === true && !keepSet()[x.id] && !pu[x.id]; });
+    /* لازم نقرأ من الداتا الخام: ALLITEMS شغالة على مصفوفات مستبعدة أصلاً منها المحذوف */
+    var pu = purgeSet(), ks = keepSet(), out = [], seen = {};
+    ["arabic", "modern", "films", "series", "plays", "amr", "picks", "subtitled", "officialDocs", "officialFilms", "officialTv"].forEach(function (k) {
+      (DATA[k] || []).forEach(function (x) {
+        if (!x || !x.id || seen[x.id]) return;
+        if (x.trashed !== true || ks[x.id] || pu[x.id]) return;
+        seen[x.id] = 1; out.push(x);
+      });
+    });
+    return out;
   }
   function verifiedOnly(list) {
     // items built before the geo flag existed (d-modern / d-classic / d-series) carry no
