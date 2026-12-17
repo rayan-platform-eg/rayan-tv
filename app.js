@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "567";
+  var VER = "568";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -386,6 +386,7 @@
   function viewChannel(id) {
     var ch = chById(id);
     if (!ch) return notFound();
+    if (LASTCH !== id) chOverrideVid = "";
     LASTCH = id;
     if (!ch.vid) return '<div class="pl-off"><span class="pl-off-ico">' + ico("tv") + '</span><h2>' + (ch.pending ? "البث لم يبدأ بعد" : "غير متاحة الآن") + '</h2>' +
       '<p>' + esc(ch.name) + (ch.pending ? " · القناة جديدة، أول ما البث يبدأ هيتفتح هنا لوحده" : "") + '</p><div class="pl-off-btns"><a class="btn btn-solid" href="#/channels">جرّب قناة تانية</a></div></div>';
@@ -414,7 +415,8 @@
     var recNote = ch.recorded ? '<div class="note" style="margin-top:10px">القناة مش بتبثّ مباشر على يوتيوب دلوقتي، فبنعرض آخر فيديو رسمي كامل من قناتها الرسمية.</div>' : "";
     var h = '<div class="pl-stage" id="plStage">' +
       (poster ? '<div class="pl-poster" style="background-image:url(\'' + poster + '\')"></div>' : '') +
-      '<iframe id="ytFrame" class="pl-video" src="' + src + '" title="' + esc(ch.name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '<div id="chHost" class="pl-video"><div id="chHostIn"></div></div>' +
+      '<div class="pl-dead" id="plDead" hidden><span class="pl-off-ico">' + ico("tv") + '</span><h2>القناة غير متاحة الآن</h2><p>' + esc(ch.name) + '</p><div class="pl-off-btns"><button class="btn btn-solid" id="plDeadRetry" type="button">جرّب تاني</button>' + (ch.vid ? '<a class="btn btn-ghost" href="https://www.youtube.com/watch?v=' + ch.vid + '" target="_blank" rel="noopener">افتح على يوتيوب</a>' : '') + '<a class="btn btn-soft" href="#/channels">قناة تانية</a></div></div>' +
 
       '<a class="pl-arrow prev" href="#/channel/' + (prevChannelId(ch.id) || ch.id) + '" aria-label="القناة السابقة"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></a>' +
       '<a class="pl-arrow next" href="#/channel/' + (nextChannelId(ch.id) || ch.id) + '" aria-label="القناة التالية"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a>' +
@@ -1806,8 +1808,8 @@
     var a = e.target && e.target.closest ? e.target.closest("[data-livefb]") : null;
     if (!a) return;
     e.preventDefault();
-    var fr = document.querySelector("#plStage iframe.pl-video");
-    if (fr) fr.src = ytUrl(a.getAttribute("data-livefb"), "autoplay=1&enablejsapi=1");
+    chOverrideVid = a.getAttribute("data-livefb") || "";
+    if (document.getElementById("chHost")) remountChannel();
   });
   function boostQuality(pl) {
     if (!pl || !wantHQ()) return;
@@ -1933,29 +1935,79 @@
     }, { rootMargin: "600px" });
     io.observe(sentinel);
   }
-  function watchChannelFrame() {
-    var f = document.getElementById("ytFrame");
-    if (!f) return;
-    var played = false, failed = false;
-    function onMsg(e) {
-      try {
-        var d = (typeof e.data === "string") ? JSON.parse(e.data) : e.data;
-        if (!d || !d.event) return;
-        if (d.event === "onReady" || d.event === "onStateChange" || d.event === "initialDelivery") played = true;
-        if (d.event === "onError") { failed = true; played = false; }
-      } catch (_) {}
+  function chDestroy() {
+    try { if (players["chHostIn"] && players["chHostIn"].destroy) players["chHostIn"].destroy(); } catch (e) {}
+    players["chHostIn"] = null;
+  }
+  var chOverrideVid = "";
+  function remountChannel() {
+    var d = document.getElementById("plDead");
+    if (d) d.hidden = true;
+    chDestroy();
+    var outer = document.getElementById("chHost");
+    if (!outer) return;
+    outer.innerHTML = '<div id="chHostIn"></div>';
+    mountChannel();
+  }
+  function mountChannel() {
+    var ch = chById(LASTCH);
+    var host = document.getElementById("chHostIn");
+    if (!ch || !host) return;
+    chDestroy();
+    var dead = false, timer = null;
+    function showDead() {
+      if (dead) return;
+      dead = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      var d = document.getElementById("plDead");
+      if (d) d.hidden = false;
+      chDestroy();
     }
-    window.addEventListener("message", onMsg);
-    try { f.contentWindow.postMessage('{"event":"listening","id":"ytFrame","channel":"widget"}', "*"); } catch (_) {}
-    setTimeout(function () { window.removeEventListener("message", onMsg); }, 15000);
+    var vid = chOverrideVid || ch.vid;
+    if (!vid) { showDead(); return; }
+    loadYtApi().then(function () {
+      if (!document.getElementById("chHostIn") || dead) return;
+      if (!(window.YT && window.YT.Player)) return;
+      var pv = { autoplay: 1, rel: 0, playsinline: 1, origin: location.origin };
+      if (wantHQ()) pv.vq = "hd1080";
+      var pl = null;
+      try {
+        pl = new window.YT.Player(host, {
+          videoId: vid,
+          playerVars: pv,
+          events: {
+            onReady: function (e) {
+              pl = e.target;
+              players["chHostIn"] = e.target;
+              if (wantHQ()) boostQuality(e.target);
+              try { e.target.playVideo(); } catch (er) {}
+              if (timer) clearTimeout(timer);
+              timer = setTimeout(function () {
+                timer = null;
+                if (dead) return;
+                var st = -9;
+                try { st = pl && pl.getPlayerState ? pl.getPlayerState() : -9; } catch (e2) { st = -9; }
+                if (st === 1 || st === 3) return;
+                if (st === 5 || st === -1) return;
+                showDead();
+              }, 12000);
+            },
+            onStateChange: function (e) {
+              if (e && (e.data === 1 || e.data === 3)) { if (timer) { clearTimeout(timer); timer = null; } }
+            },
+            onError: function (e) {
+              var c = e && e.data;
+              if (c === 100 || c === 101 || c === 150 || c === 2 || c === 5) showDead();
+            }
+          }
+        });
+      } catch (er) {}
+      players["chHostIn"] = pl;
+    });
     var btn = document.getElementById("chRetryBtn");
-    if (btn) btn.onclick = function (e) {
-      e.stopPropagation();
-      played = false;
-      var bar = document.getElementById("chRetry");
-      if (bar) bar.hidden = true;
-      f.src = f.src.replace(/[&?]r=\d+/, "") + (f.src.indexOf("?") >= 0 ? "&" : "?") + "r=" + Date.now();
-    };
+    if (btn) btn.onclick = function (e) { e.stopPropagation(); remountChannel(); };
+    var db = document.getElementById("plDeadRetry");
+    if (db) db.onclick = function (e) { e.stopPropagation(); remountChannel(); };
   }
   function bind() {
     var saveBtn = document.getElementById("saveBtn");
@@ -1971,7 +2023,7 @@
         e.stopPropagation();
         toggleFs(stage);
       };
-      if (document.getElementById("ytFrame")) watchChannelFrame();
+      if (document.getElementById("chHost")) mountChannel();
       document.addEventListener("fullscreenchange", paintFs);
       document.addEventListener("webkitfullscreenchange", paintFs);
     }

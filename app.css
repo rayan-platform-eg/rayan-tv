@@ -780,3 +780,11 @@ body.has-mini{padding-bottom:calc(var(--tabbar-h) + 76px + env(safe-area-inset-b
 .p-card .p-badge{background:rgba(6,20,38,.82);color:#fff}
 html[data-theme="dark"]{--gold:#FFD25C}
 .toast button{color:#FFD25C}
+
+#chHost{position:relative;overflow:hidden}
+#chHost iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
+.pl-dead{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:#0B1220;color:#EEF2F7}
+.pl-dead[hidden]{display:none}
+.pl-dead h2{font-size:19px;margin:0;font-weight:700}
+.pl-dead p{margin:0;color:#A9B4C4;font-size:13.5px}
+.pl-dead .pl-off-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
