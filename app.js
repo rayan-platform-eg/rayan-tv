@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "631";
+  var VER = "632";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1329,7 +1329,8 @@
       '<div class="sc-a"><button class="btn btn-solid" id="geoScan">افحص يوتيوب</button>' +
       '<button class="btn btn-soft" id="geoStop">إيقاف</button>' +
       '<button class="btn btn-soft" id="geoExport">صدّر النتيجة</button>' +
-      '<button class="btn btn-soft" id="geoClear">امسح النتيجة</button></div>' +
+      '<button class="btn btn-soft" id="geoClear">امسح النتيجة</button>' +
+      '<button class="btn btn-soft" id="geoReset">فحص جديد كامل (يستبدل)</button></div>' +
       '<div id="geoProg" style="margin-top:10px;font-size:14px;color:#0A4C8F"></div>' +
       '<div id="geoNote" style="margin-top:6px;font-size:12.5px;opacity:.7"></div></div>';
     h += '<div class="note" style="margin:16px">مفيش محتوى مقرصن. كل الأفلام والقنوات من مصادر رسمية، وأي عنصر مش متحقق مايتنشرش.</div>';
@@ -1403,6 +1404,7 @@
     ALLITEMS().forEach(function (x) {
       if (!x || !x.yt || seen[x.yt]) return;
       if (x.url && /^https?:/i.test(x.url)) return;   /* مصدره الأساسي أرشيف — مش محتاج فحص يوتيوب */
+      if (x.geo === "ok") return;                      /* متسجل شغال من فحص المستخدم */
       seen[x.yt] = 1;
       out.push(x.yt);
     });
@@ -1630,12 +1632,25 @@
     } catch (e) {}
   }
   function ytGeoClear() { try { write("ytgeo", {}); localStorage.removeItem(GEO_RUN_KEY); } catch (e) {} var p3 = document.getElementById("geoProg"); if (p3) p3.textContent = "اتمسحت النتائج"; render(); }
+  function ytGeoReset() {
+    try {
+      write("ytgeo", {});
+      localStorage.removeItem(GEO_RUN_KEY);
+      window.__YTGEO = {};
+      var ids = ytGeoItems(), map = ytGeoMap();
+      var todo = ids.filter(function (v) { return !map[v]; });
+      geoRunSet({ all: todo, pending: todo.slice(), stopped: false, at: Date.now(), t0: Date.now(), round: 1 });
+      geoResume();
+    } catch (e) {}
+  }
   function bindGeo() {
     var a = document.getElementById("geoScan"), b = document.getElementById("geoExport"), c = document.getElementById("geoClear"), st = document.getElementById("geoStop");
     if (a) a.onclick = ytGeoScan;
     if (st) st.onclick = geoStop;
     if (b) b.onclick = ytGeoExport;
     if (c) c.onclick = ytGeoClear;
+    var rs = document.getElementById("geoReset");
+    if (rs) rs.onclick = ytGeoReset;
     geoPaint();
   }
   window.__bindGeo = bindGeo;
@@ -1936,7 +1951,11 @@
 
   /* ---------------- player quality ---------------- */
   var players = {};
-  try { window.__YTGEO = read("ytgeo", {}) || {}; } catch (e) { window.__YTGEO = {}; }
+  try {
+    var __seed = read("ytgeo", {}) || {};
+    try { (ALLITEMS() || []).forEach(function (x) { if (x && x.geo === "ok" && x.yt && !__seed[x.yt]) __seed[x.yt] = "ok"; }); } catch (e1) {}
+    window.__YTGEO = __seed;
+  } catch (e) { window.__YTGEO = {}; }
   var ytReady = null;
   function loadYT() {
     if (ytReady) return ytReady;
