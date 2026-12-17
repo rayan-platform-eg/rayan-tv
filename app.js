@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "602";
+  var VER = "603";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1585,6 +1585,24 @@
     var d = pb.querySelector(".pb-code");
     if (d) d.textContent = (code ? "كود الخطأ: " + code + " · " : "") + (window.__triedText ? window.__triedText(window.__curItem || "") : "");
   }
+  window.__ytBlocked = window.__ytBlocked || {};
+  function ytBlockCard(host, itemId, vid) {
+    try {
+      if (!host) return;
+      var it = null;
+      try { it = (ALLITEMS() || []).filter(function (x) { return x.id === itemId; })[0] || null; } catch (e) {}
+      var yt = vid || (it && it.yt) || "";
+      var back = (it && it.kind === "series") ? "#/series" : (it && it.kind === "play") ? "#/plays" : "#/films";
+      host.innerHTML = '<div class="src-card yt-block">' +
+        (it && it.poster ? '<div class="sc-poster" style="background-image:url(\'' + esc(it.poster) + '\')"></div>' : "") +
+        '<div class="sc-t">مش متاح في مصر على يوتيوب</div>' +
+        '<p>يوتيوب رافض يشغّل الفيديو ده من مصر، ومفيش نسخة تانية على الموقع. مش هنعيد المحاولة عشان مايطلعلكش إعلانات على الفاضي.</p>' +
+        '<div class="sc-a">' +
+        (yt ? '<a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + yt + '" target="_blank" rel="noopener">افتحه على يوتيوب</a>' : "") +
+        '<a class="btn btn-soft" href="' + back + '">رجّعني للمكتبة</a>' +
+        '</div></div>';
+    } catch (e) {}
+  }
   function itemAltList(it) {
     var out = [];
     if (it && it.url) out.push(it.url);
@@ -1663,6 +1681,8 @@
   };
   function mountPlayer(host, vid, opts) {
     if (!host || !vid) return;
+    var __key = (opts && opts.itemId) || vid;
+    if (window.__ytBlocked && window.__ytBlocked[__key]) { ytBlockCard(host, opts && opts.itemId, vid); return; }
     if (/^dm:/.test(vid)) {
       var dmId = vid.slice(3);
       try { host.style.position = "relative"; } catch (e0) {}
@@ -1729,6 +1749,34 @@
             window.__PLAYED = 0;
             var code = e && e.data;
             if (window.__ytWatch) { clearTimeout(window.__ytWatch); window.__ytWatch = null; }
+            var __blocked = (code === 100 || code === 101 || code === 150);
+            if (__blocked) {
+              /* محجوب في مصر أو الفيديو مش موجود: قف فورًا — ممنوع أي محاولة يوتيوب تانية لنفس العنصر */
+              try { window.__ytBlocked[(opts.itemId || vid)] = code; } catch (e0) {}
+              try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (e1) {}
+              try { host.innerHTML = ""; } catch (e2) {}
+              __logTry(opts.itemId, "يوتيوب محجوب", code);
+              var __it = null;
+              try { __it = (ALLITEMS() || []).filter(function (x) { return x.id === opts.itemId; })[0] || null; } catch (e3) {}
+              var __arch = __it ? (itemAltList(__it).filter(function (x) { return x.indexOf("yt:") !== 0; })[0] || "") : "";
+              if (__arch) {
+                var __v = document.createElement("video");
+                __v.controls = true; __v.playsInline = true; __v.autoplay = true; __v.preload = "metadata";
+                if (__it.poster) __v.poster = __it.poster;
+                __v.setAttribute("data-item", __it.id); __v.setAttribute("data-si", "0");
+                __v.onerror = function () { window.__vidErr(__v); };
+                __v.onplay = function () { window.__vidWatch(__v); };
+                if (__it.subsAr) { var __tk = document.createElement("track"); __tk.kind = "subtitles"; __tk.srclang = "ar"; __tk.label = "عربي"; __tk.default = true; __tk.src = __it.subsAr; __v.appendChild(__tk); }
+                __v.src = __arch.replace(/^url:/, "");
+                host.appendChild(__v);
+                try { __v.play(); } catch (e4) {}
+                return;
+              }
+              window.__curItem = opts.itemId;
+              markEmbBad(opts.itemId, code);
+              ytBlockCard(host, opts.itemId, vid);
+              return;
+            }
             if (!opts.nocookie) {
               /* first failure: retry once on youtube-nocookie before telling the viewer anything */
               try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (er) {}
@@ -1878,6 +1926,7 @@
       var host = document.getElementById("ytHost");
       var vid = (tp && tp.getAttribute("data-vid")) || (window.__LASTVID || "");
       if (host && vid) {
+        if (window.__ytBlocked && window.__ytBlocked[(window.__LASTITEM || vid)]) { ytBlockCard(host, window.__LASTITEM, vid); return; }
         try { if (players["ytHost"] && players["ytHost"].destroy) players["ytHost"].destroy(); } catch (er) {}
         host.innerHTML = "";
         var pb = document.getElementById("pblock"); if (pb) pb.hidden = true;
