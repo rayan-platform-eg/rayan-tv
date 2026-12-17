@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "514";
+  var VER = "515";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -2217,6 +2217,13 @@
     if (ov && !ov.hidden) { closeSearch(); return true; }
     return false;
   }
+  var guardSeq = 3;
+  function armGuard() {
+    try { history.pushState({ sahra: guardSeq++ }, "", location.href); } catch (e) {}
+  }
+  function rearmAfterReplace() {
+    try { if (!history.state || !history.state.sahra) armGuard(); } catch (e) {}
+  }
   var lastHomeBack = 0;
   window.addEventListener("popstate", function () {
     setTimeout(function () {
@@ -2225,11 +2232,16 @@
       var atHome = (h === "#/" || h === "");
       if (atHome && NAVST.length <= 1) {
         var tnow = Date.now();
-        if (tnow - lastHomeBack < 2200) { lastHomeBack = 0; return; }   /* ضغطتين ورا بعض = خروج مقصود */
+        if (tnow - lastHomeBack < 2200) { lastHomeBack = 0; return; }   /* الضغطة التانية = خروج مقصود */
         lastHomeBack = tnow;
+        armGuard();                       /* دايمًا فيه خطوة احتياطية ورا الرئيسية */
+        try { toast("اضغط رجوع تاني للخروج"); } catch (e) {}
+        navSync(h); render();
+        return;
       }
       navSync(h);
       render();
+      try { if (history.length < 3 || !history.state) rearmAfterReplace(); } catch (e) {}
     }, 0);
   });
   var SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>';
