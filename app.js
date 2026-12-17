@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "529";
+  var VER = "530";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1598,6 +1598,11 @@
       var i = (parseInt(el.getAttribute("data-si") || "0", 10) || 0) + 1;
       if (i >= list.length) {
         window.__curItem = id; markEmbBad(id, 0); showEmbedBlock(0);
+        try {
+          var __it2 = itemByIdLoose(id) || {};
+          var __y2 = (__it2.yt || (itemAltList(__it2).filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3));
+          if (__y2) { toast("هنفتحه على يوتيوب"); setTimeout(function () { location.href = "https://www.youtube.com/watch?v=" + __y2; }, 1200); }
+        } catch (e6) {}
         try { toast("مفيش مصدر شغال للعنوان ده — سجّلناه في «مش شغال»"); } catch (e) {}
         return;
       }
@@ -1680,6 +1685,18 @@
             window.__curItem = opts.itemId;
             markEmbBad(opts.itemId, code);
             showEmbedBlock(code);
+            /* خطة أخيرة: افتح الفيديو على يوتيوب نفسه (على أندرويد بيفتح التطبيق) */
+            try {
+              var __yt = (dmIt && dmIt.yt) || (/^yt:/.test(vid) ? vid.slice(3) : (itemAltList(dmIt || {}).filter(function (x) { return x.indexOf("yt:") === 0; })[0] || "").slice(3));
+              if (__yt) {
+                toast("هنفتحه على يوتيوب");
+                setTimeout(function () {
+                  var ua = navigator.userAgent || "";
+                  if (/Android/i.test(ua)) location.href = "intent://watch?v=" + __yt + "#Intent;package=com.google.android.youtube;scheme=https;end";
+                  else location.href = "https://www.youtube.com/watch?v=" + __yt;
+                }, 1200);
+              }
+            } catch (e5) {}
             try { toast("الفيديو ده مش بيشتغل جوه الموقع — جرّب تفتحه على يوتيوب"); } catch (er) {}
           }
         }
