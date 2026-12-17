@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "629";
+  var VER = "630";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1480,6 +1480,7 @@
       geoRunSet(r);
       slot.busy = true;
       slot.cur = vid;
+      slot.at = Date.now();
       slot.tmo = setTimeout(function (sl, v) { return function () { geoFinish(sl, v, "unknown"); }; }(slot, vid), GEO_TMO);
       try { slot.pl.loadVideoById(vid); slot.pl.playVideo(); } catch (e) { geoFinish(slot, vid, "unknown"); }
     }
@@ -1532,10 +1533,17 @@
               },
               onStateChange: function (e) {
                 if (!slot.cur) return;
+                if (Date.now() - (slot.at || 0) < 500) return;   /* حدث من الفيديو السابق */
+                var vd = null;
+                try { vd = e.target.getVideoData ? e.target.getVideoData() : null; } catch (x) {}
+                if (!vd || !vd.video_id || vd.video_id !== slot.cur) return;
                 if (e.data === 1 || e.data === 3) geoFinish(slot, slot.cur, "ok");
               },
               onError: function (e) {
                 if (!slot.cur) return;
+                var vd2 = null;
+                try { vd2 = e.target.getVideoData ? e.target.getVideoData() : null; } catch (x) {}
+                if (vd2 && vd2.video_id && vd2.video_id !== slot.cur) return;
                 var c = e && e.data;
                 var st = (c === 100) ? "missing" : ((c === 101 || c === 150) ? "blocked" : "unknown");
                 geoFinish(slot, slot.cur, st);
