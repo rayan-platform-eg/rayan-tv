@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "639";
+  var VER = "640";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -64,7 +64,23 @@
       else if (SECSTATE[k] === "loading" && SECSTATE[k + "_cb"].indexOf(cb) === -1) SECSTATE[k + "_cb"].push(cb);
     });
   }
-  function displayedTitleCount() { return catalogReady() ? arD(ALLITEMS().length) + ' عنوان معروض' : (catalogFailed() ? 'إجمالي العناوين غير متاح' : 'بيتحسب إجمالي العناوين…'); }
+  function displayedTitleCount() {
+    if (catalogReady()) return arD(ALLITEMS().length) + ' عنوان معروض';
+    var part = ALLITEMS().length;
+    if (part) return arD(part) + ' عنوان لحد دلوقتي';
+    return catalogFailed() ? 'إجمالي العناوين غير متاح' : 'بيتحسب إجمالي العناوين…';
+  }
+  /* رقم تقريبي من بيانات الأساس لما القسم نفسه لسه بيحمّل */
+  function secCountFallback(k) {
+    var c = DATA.counts || {};
+    if (k === 'arabic-films') return (DATA.arabic || []).length || c.arabicFilms || 0;
+    if (k === 'foreign-films') return ((DATA.modern || []).length + (DATA.films || []).length) || c.foreignFilms || 0;
+    if (k === 'series-ar') return (DATA.series || []).length || c.seriesAr || 0;
+    if (k === 'plays') return (DATA.plays || []).length || c.plays || 0;
+    if (k === 'amr-diab') return (DATA.amr || []).length || c.amr || 0;
+    if (k === 'news' || k === 'mbc-comedy') return c.channels || 0;
+    return 0;
+  }
 
   function syncVars() { FILMS = verifiedOnly(DATA.films || FILMS); MODERN = verifiedOnly(DATA.modern || MODERN); SERIES = verifiedOnly(DATA.series || SERIES); PLAYS = verifiedOnly(DATA.plays || PLAYS); AMR = verifiedOnly(DATA.amr || AMR); ARABIC = verifiedOnly(DATA.arabic || ARABIC); SUBBED = verifiedOnly(DATA.subtitled || SUBBED); }
   function needSection(key, cb) {
@@ -317,7 +333,11 @@
       // read "قريبًا", never a stored total of hidden items.
       var waiting = !catalogReady(sectionNeeds(k));
       var itN = waiting ? 0 : d.items.length;
-      if (waiting) parts.push(catalogFailed(sectionNeeds(k)) ? 'لم يكتمل التحميل' : 'بيحمّل…');
+      if (waiting) {
+        var fb = secCountFallback(k);
+        if (fb) parts.push(itTxt(fb));
+        parts.push(catalogFailed(sectionNeeds(k)) ? 'لم يكتمل التحميل' : 'بيحمّل…');
+      }
       if (itN) parts.push(itTxt(itN));
       if (d.chs && d.chs.length) parts.push(chTxt(d.chs.length));
       // an empty section is not shown at all: no "قريبًا" cards on the home page

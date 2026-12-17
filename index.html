@@ -23,7 +23,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preload" href="fonts/cairo-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=639">
+<link rel="stylesheet" href="app.css?v=640">
 <script>try{var t=localStorage.getItem("sahra.theme");if(!t){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 </head>
 <body>
@@ -68,8 +68,41 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=639"></script>
+<script src="data.js?v=640"></script>
 <script src="freq.js"></script>
-<script src="app.js?v=639"></script>
+<script>
+/* حارس التحميل: لو البيانات ماوصلتش في ١٥ ثانية، بنقول للمستخدم وبنحاول تاني لوحدنا */
+(function () {
+  var srcTag = document.querySelector('script[src^="data.js"]');
+  var ver = (srcTag && /[?&]v=(\d+)/.exec(srcTag.src) || [])[1] || "0";
+  var tried = false, done = false;
+  function busy() { return !(window.DATA && window.DATA.arabic && window.DATA.arabic.length); }
+  function clear() { var n = document.getElementById("slowLoad"); if (n) n.remove(); done = true; }
+  function retry(manual) {
+    var s = document.createElement("script");
+    s.src = "data.js?v=" + ver + "&r=" + Date.now();
+    s.onload = function () { if (!busy()) { clear(); location.reload(); } else if (manual) location.reload(); };
+    s.onerror = function () { if (manual) location.reload(); };
+    document.head.appendChild(s);
+  }
+  function show() {
+    if (done || !busy() || document.getElementById("slowLoad")) return;
+    var d = document.createElement("div");
+    d.id = "slowLoad";
+    d.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(8,18,36,.94);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:inherit";
+    d.innerHTML = '<div style="max-width:340px"><div style="font-size:21px;font-weight:800;margin-bottom:8px">التحميل بطيء</div>' +
+      '<div style="opacity:.82;line-height:1.7;margin-bottom:16px">النت عندك بطيء شوية. بنحاول تاني لوحدنا — لو ماوصلش، دوس «أعد المحاولة».</div>' +
+      '<button id="slowRetry" style="background:#0A4C8F;color:#fff;border:0;padding:13px 26px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer">أعد المحاولة</button></div>';
+    document.body.appendChild(d);
+    var b = document.getElementById("slowRetry");
+    if (b) b.onclick = function () { b.textContent = "بيحاول…"; retry(true); };
+    if (!tried) { tried = true; retry(false); }
+  }
+  window.__slowCheck = show;
+  setTimeout(show, 15000);
+  window.addEventListener("load", function () { setTimeout(function () { if (!busy()) clear(); }, 50); });
+})();
+</script>
+<script src="app.js?v=640"></script>
 </body>
 </html>
