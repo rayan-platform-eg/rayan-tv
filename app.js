@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "624";
+  var VER = "625";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1279,7 +1279,7 @@
         '<div class="chips set-opts"><button class="chip" data-restore="' + esc(id) + '">استرجاع</button></div></div>';
     }).join("");
     h += '<div class="set-group"><h2>المكتبة</h2>' +
-      '<div class="set-row set-fold" id="trashHead" role="button" tabindex="0" aria-expanded="false" style="display:flex;align-items:center;gap:12px;padding:12px 0;font-weight:700;cursor:pointer">' +
+      '<div class="set-row set-fold" id="trashHead" role="button" tabindex="0" aria-expanded="false" style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 0;font-weight:700;cursor:pointer">' +
       '<span class="trash-ico" style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:#B3123C14;color:#B3123C"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"/><path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/></svg></span>' +
       '<span style="flex:1">سلة المحذوفات</span>' +
       '<span class="pill">' + arD(__trN) + '</span>' +
