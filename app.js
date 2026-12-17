@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "523";
+  var VER = "525";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -670,7 +670,7 @@
     }
     var h = yt
       ? '<div class="player-wrap fade-in"><button class="pl-tap" id="tapPlay" data-vid="' + it.yt + '" data-item="' + esc(it.id) + '" data-start="' + (p ? Math.floor(p.t) : 0) + '" data-next="' + (nextEp ? ("#/watch/" + encodeURIComponent(it.id) + "?s=" + nextEp.s + "&e=" + nextEp.e) : "") + '" aria-label="تشغيل"><span class="pl-tap-bg" data-bg="url(' + "'" + tapPoster + "'" + ')"></span><span class="pl-tap-btn"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="pl-tap-t">' + esc(it.ar) + '</span>' + (p ? '<span class="pl-tap-res">هيكمّل من ' + fmtDur(Math.floor(p.t)) + '</span>' : "") + '</button></div>'
-      : '<div class="player-wrap fade-in"><video id="player" controls playsinline preload="metadata" poster="' + it.poster + '">' +
+      : '<div class="player-wrap fade-in"><video id="player" data-item="' + esc(it.id) + '" data-si="0" onerror="window.__srcFail&&window.__srcFail(this)" controls playsinline preload="metadata" poster="' + it.poster + '">' +
         '<source src="' + playUrl + '" type="video/mp4">' +
         (it.subsAr ? '<track kind="subtitles" srclang="ar" label="عربي" src="' + esc(it.subsAr) + '" default>' : "") +
         "</video></div>";
@@ -678,7 +678,7 @@
       (it.en && it.en !== it.ar ? '<div class="en-line" dir="ltr">' + esc(it.en) + "</div>" : "") +
       '<div class="sub"><span class="pill">' + (it.kind === "play" ? "مسرحية" : it.kind === "series" ? "مسلسل" : it.kind === "pick" ? "حلقة مختارة" : it.kind === "episode" ? "حلقة تلفزيونية" : "فيلم") + "</span>" +
       itemMeta(it) + "</div></div>";
-    if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>الفيديو ده مش بيشتغل جوه الموقع</h3><p>ممكن صاحب الفيديو مانع التضمين، أو الشبكة اللي انت عليها. جرّب تفتحه على يوتيوب.</p><div class="pb-code"></div><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><button class="btn btn-soft" id="pbAlt">جرّب مشغل بديل</button><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
+    if (yt) h += '<div class="pblock" id="pblock" hidden><div class="pb-ico">!</div><h3>الفيديو ده مش بيشتغل جوه الموقع</h3><p>جربنا كل المصادر المتاحة للعنوان ده وكلها رفضت تشتغل — ممكن تكون محجوبة في مصر. العنصر اتسجل في «مش شغال» في الإعدادات.</p><div class="pb-code"></div><div class="pb-actions"><a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">افتح على يوتيوب</a><button class="btn btn-soft" id="pbAlt">جرّب مشغل بديل</button><a class="btn btn-soft" href="#/films">رجّعني للمكتبة</a></div></div>';
     h += (it.dm ? '<div class="pl-fb-line"><a href="https://www.dailymotion.com/video/' + it.dm + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على Dailymotion</a></div>'
       : yt ? '<div class="pl-fb-line"><a href="https://www.youtube.com/watch?v=' + it.yt + '" target="_blank" rel="noopener">لو مش شغال عندك؟ افتحه على يوتيوب</a></div>' : "") +
       '<div class="actions">' +
@@ -1254,6 +1254,15 @@
       '<span style="flex:1"><span style="display:block">سلة المحذوفات</span>' +
       '<span style="display:block;font-weight:500;font-size:13px;opacity:.7">استرجاع أي عنصر لوحده — قسمه الأصلي بيتحفظ</span></span>' +
       '<span class="pill">' + arD(delMap ? Object.keys(delMap()).length + dataTrashed().length : 0) + '</span></a></div>';
+    var badM = read("embbad", {}), badIds = Object.keys(badM);
+    if (badIds.length) {
+      h += '<div class="set-group"><h2>مش شغال عندك (' + arD(badIds.length) + ')</h2>' +
+        badIds.slice(0, 30).map(function (bid) {
+          var bi = itemByIdLoose(bid) || {};
+          return '<div class="set-row"><div class="set-lbl"><b>' + esc(bi.ar || bid) + '</b><span>' + esc(sectionNameOf(bi) || "مصدره مش شغال") + '</span></div></div>';
+        }).join("") +
+        '<div class="set-row"><div class="set-lbl"><span>دي عناوين جربتها ومشتغلتش عندك — بندوّرلها على مصدر تاني.</span></div></div></div>';
+    }
     h += '<div class="set-group"><h2>المشاهدة</h2>' +
       optRow("الجودة", "أعلى جودة على حساب النت، أو توفير بيانات على الباقة المحدودة", [["auto", "تلقائي"], ["high", "أعلى جودة"], ["saver", "توفير بيانات"]], S.quality, "quality") +
       optRow("سرعة التشغيل", "بتتطبق على كل مشغل بيفتح بعد كده", [["0.75", "×٠٫٧٥"], ["1", "عادي"], ["1.25", "×١٫٢٥"], ["1.5", "×١٫٥"], ["2", "×٢"]], String(S.speed), "speed") +
@@ -1557,6 +1566,43 @@
     var d = pb.querySelector(".pb-code");
     if (d) d.textContent = code ? "كود الخطأ: " + code : "";
   }
+  function itemAltList(it) {
+    var out = [];
+    if (it && it.url) out.push(it.url);
+    if (it && it.yt) out.push("yt:" + it.yt);
+    ((it && it.alts) || []).forEach(function (x) {
+      if (!x) return;
+      if (typeof x === "string") out.push(x.indexOf("yt:") === 0 ? x : ("url:" + x));
+      else if (x.yt) out.push("yt:" + x.yt);
+      else if (x.u) out.push(x.u);
+    });
+    return out;
+  }
+  function itemByIdLoose(id) {
+    try { return (ALLITEMS() || []).filter(function (x) { return x.id === id; })[0] || null; } catch (e) { return null; }
+  }
+  window.__srcFail = function (el) {
+    try {
+      var id = el.getAttribute("data-item"), it = itemByIdLoose(id);
+      var list = itemAltList(it);
+      var i = (parseInt(el.getAttribute("data-si") || "0", 10) || 0) + 1;
+      if (i >= list.length) {
+        markEmbBad(id, 0); showEmbedBlock(0);
+        try { toast("مفيش مصدر شغال للعنوان ده — سجّلناه في «مش شغال»"); } catch (e) {}
+        return;
+      }
+      var nxt = list[i], wrap = el.parentNode;
+      if (nxt.indexOf("yt:") === 0) {
+        wrap.innerHTML = '<div id="plHost" class="lc-host"></div>';
+        mountPlayer(document.getElementById("plHost"), nxt.slice(3), { autoplay: true, itemId: id, altIdx: i });
+      } else {
+        el.setAttribute("data-si", i);
+        el.src = nxt.replace(/^url:/, "");
+        el.load();
+        try { el.play(); } catch (e) {}
+      }
+    } catch (e) {}
+  };
   function mountPlayer(host, vid, opts) {
     if (!host || !vid) return;
     if (/^dm:/.test(vid)) {
@@ -1596,6 +1642,29 @@
             var dmIt = null;
             try { dmIt = (ALLITEMS() || []).filter(function (x) { return x.id === opts.itemId; })[0]; } catch (e2) {}
             if (dmIt && dmIt.dm) { try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (e3) {} host.innerHTML = ""; mountPlayer(host, "dm:" + dmIt.dm, { autoplay: true }); return; }
+            /* المصدر رفض يشتغل: جرّب اللي بعده أوتوماتيك */
+            if (dmIt) {
+              var list = itemAltList(dmIt), at = -1;
+              for (var li = 0; li < list.length; li++) { if (list[li] === "yt:" + vid) { at = li; break; } }
+              var nextIdx = (at >= 0 ? at : (opts.altIdx || 0)) + 1;
+              if (nextIdx < list.length) {
+                var nx = list[nextIdx];
+                try { if (players[host.id] && players[host.id].destroy) players[host.id].destroy(); } catch (e4) {}
+                host.innerHTML = "";
+                if (nx.indexOf("yt:") === 0) mountPlayer(host, nx.slice(3), Object.assign({}, opts, { nocookie: false, altIdx: nextIdx }));
+                else {
+                  var vv = document.createElement("video");
+                  vv.controls = true; vv.playsInline = true; vv.autoplay = true; vv.preload = "metadata";
+                  if (dmIt.poster) vv.poster = dmIt.poster;
+                  vv.setAttribute("data-item", dmIt.id); vv.setAttribute("data-si", String(nextIdx));
+                  vv.onerror = function () { window.__srcFail(vv); };
+                  if (dmIt.subsAr) { var tk = document.createElement("track"); tk.kind = "subtitles"; tk.srclang = "ar"; tk.label = "عربي"; tk.default = true; tk.src = dmIt.subsAr; vv.appendChild(tk); }
+                  vv.src = nx.replace(/^url:/, "");
+                  host.appendChild(vv);
+                }
+                return;
+              }
+            }
             markEmbBad(opts.itemId, code);
             showEmbedBlock(code);
             try { toast("الفيديو ده مش بيشتغل جوه الموقع — جرّب تفتحه على يوتيوب"); } catch (er) {}
