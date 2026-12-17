@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "562";
+  var VER = "563";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1936,11 +1936,13 @@
   function watchChannelFrame() {
     var f = document.getElementById("ytFrame");
     if (!f) return;
-    var played = false;
+    var played = false, failed = false;
     function onMsg(e) {
       try {
         var d = (typeof e.data === "string") ? JSON.parse(e.data) : e.data;
-        if (d && d.event === "onStateChange" && (d.info === 1 || d.info === 3)) played = true;
+        if (!d || !d.event) return;
+        if (d.event === "onReady" || d.event === "onStateChange" || d.event === "initialDelivery") played = true;
+        if (d.event === "onError") { failed = true; played = false; }
       } catch (_) {}
     }
     window.addEventListener("message", onMsg);
@@ -1948,8 +1950,8 @@
     setTimeout(function () {
       window.removeEventListener("message", onMsg);
       var bar = document.getElementById("chRetry");
-      if (bar && !played) bar.hidden = false;
-    }, 9000);
+      if (bar && (failed || !played)) bar.hidden = false;
+    }, 10000);
     var btn = document.getElementById("chRetryBtn");
     if (btn) btn.onclick = function (e) {
       e.stopPropagation();
