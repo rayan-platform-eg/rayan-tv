@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "515";
+  var VER = "516";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -2198,8 +2198,10 @@
   }
   (function () {
     var h = location.hash || "#/";
+    /* خطوة احتياطية دايمة تحت أول شاشة: أول ضغطة رجوع تفضل على نفس الصفحة */
     try {
-      if (!history.state) { history.replaceState({ sahra: 1 }, "", h); history.pushState({ sahra: 2 }, "", h); }
+      history.replaceState({ sahra: 1 }, "", h);
+      history.pushState({ sahra: 2, guard: 1 }, "", location.href);
     } catch (e) {}
     /* reconcile a stack restored from a previous page load with the current route */
     var i = NAVST.lastIndexOf(h);
@@ -2217,31 +2219,28 @@
     if (ov && !ov.hidden) { closeSearch(); return true; }
     return false;
   }
-  var guardSeq = 3;
   function armGuard() {
-    try { history.pushState({ sahra: guardSeq++ }, "", location.href); } catch (e) {}
+    try { history.pushState({ sahra: 2, guard: 1 }, "", location.href); } catch (e) {}
   }
-  function rearmAfterReplace() {
-    try { if (!history.state || !history.state.sahra) armGuard(); } catch (e) {}
-  }
-  var lastHomeBack = 0;
+  var hcCount = 0;              /* كم مرة اتغير المسار فعلًا (hashchange) */
+  var homeBacks = 0;            /* وقت آخر تحذير على الرئيسية */
   window.addEventListener("popstate", function () {
+    var c0 = hcCount;
     setTimeout(function () {
       var h = location.hash || "#/";
-      if (closeOverlayIfOpen()) { try { history.pushState({ sahra: 1 }, "", h); } catch (e) {} return; }
-      var atHome = (h === "#/" || h === "");
-      if (atHome && NAVST.length <= 1) {
+      if (hcCount !== c0) return;                     /* المسار اتغير فعلًا: الـhashchange تكفّل بالرسم */
+      if (closeOverlayIfOpen()) { armGuard(); return; }
+      if (h === "#/" || h === "") {
         var tnow = Date.now();
-        if (tnow - lastHomeBack < 2200) { lastHomeBack = 0; return; }   /* الضغطة التانية = خروج مقصود */
-        lastHomeBack = tnow;
-        armGuard();                       /* دايمًا فيه خطوة احتياطية ورا الرئيسية */
+        if (homeBacks && tnow - homeBacks < 2600) { homeBacks = 0; try { history.back(); } catch (e) {} return; }
+        homeBacks = tnow;
+        armGuard();                                   /* خطوة احتياطية جديدة تحت الرئيسية */
         try { toast("اضغط رجوع تاني للخروج"); } catch (e) {}
-        navSync(h); render();
         return;
       }
-      navSync(h);
-      render();
-      try { if (history.length < 3 || !history.state) rearmAfterReplace(); } catch (e) {}
+      /* لينك مباشر لقسم: الرجوع يرجّعه الرئيسية بدل ما يخرج من الموقع */
+      try { history.replaceState({ sahra: 1 }, "", "#/"); } catch (e) {}
+      NAVST = ["#/"]; navSave(); render();
     }, 0);
   });
   var SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>';
@@ -2293,7 +2292,7 @@
       else if (k === "Escape" || k === "Backspace") { e.preventDefault(); history.back(); }
     }
   });
-  window.addEventListener("hashchange", function () { navSync(location.hash || "#/"); render(); });
+  window.addEventListener("hashchange", function () { hcCount++; navSync(location.hash || "#/"); render(); });
 
   document.addEventListener("click", function (e) {
     var t = e.target && e.target.closest ? e.target.closest("#copyCh") : null;
