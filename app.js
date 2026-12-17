@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "615";
+  var VER = "616";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1317,6 +1317,66 @@
     return h;
   }
   /* ---------- فاحص حجب يوتيوب من جهاز المستخدم ---------- */
+  /* ---------- ترجمة فوق مشغل يوتيوب (YT.Player مش بيعرض WebVTT) ---------- */
+  var __vttCache = {};
+  function parseVtt(txt) {
+    var out = [], lines = String(txt || "").split(/\r?\n/), cur = null;
+    function sec(t) {
+      var m = t.trim().match(/(\d+):(\d{2}):(\d{2})[.,](\d{1,3})/);
+      if (!m) { m = t.trim().match(/(\d{1,2}):(\d{2})[.,](\d{1,3})/); if (m) return (+m[1]) * 60 + (+m[2]) + (+m[3]) / 1000; return null; }
+      return (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      var L = lines[i];
+      if (L.indexOf("-->") > -1) {
+        var parts = L.split("-->");
+        var a = sec(parts[0]), b = sec(parts[1]);
+        if (a !== null && b !== null) cur = { s: a, e: b, t: [] };
+        continue;
+      }
+      if (cur && L.trim() === "") { if (cur.t.length) out.push({ s: cur.s, e: cur.e, t: cur.t.join(" ").replace(/<[^>]+>/g, "") }); cur = null; continue; }
+      if (cur && L.trim() && L.indexOf("WEBVTT") !== 0 && !/^\d+$/.test(L.trim())) cur.t.push(L.trim());
+    }
+    if (cur && cur.t.length) out.push({ s: cur.s, e: cur.e, t: cur.t.join(" ").replace(/<[^>]+>/g, "") });
+    return out;
+  }
+  function attachSubOverlay(hostId, url) {
+    try {
+      var host = document.getElementById(hostId);
+      if (!host || !url) return;
+      var wrap = host.closest ? host.closest(".player-wrap") : null;
+      if (!wrap) return;
+      var box = wrap.querySelector(".subov");
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "subov";
+        box.style.cssText = "position:absolute;left:0;right:0;bottom:10px;text-align:center;pointer-events:none;z-index:4;padding:0 12px";
+        wrap.appendChild(box);
+      }
+      function run(cues) {
+        var iv = setInterval(function () {
+          var pl = players[hostId];
+          if (!pl || !pl.getCurrentTime) return;
+          if (!document.body.contains(host)) { clearInterval(iv); return; }
+          var t = 0;
+          try { t = pl.getCurrentTime(); } catch (e) { return; }
+          var found = null;
+          for (var i = 0; i < cues.length; i++) { if (t >= cues[i].s && t <= cues[i].e) { found = cues[i]; break; } }
+          if (found) {
+            box.innerHTML = '<span style="display:inline-block;background:rgba(0,0,0,.78);color:#fff;font-size:17px;line-height:1.5;padding:6px 12px;border-radius:8px;max-width:92%">' + esc(found.t) + "</span>";
+          } else if (box.innerHTML) { box.innerHTML = ""; }
+        }, 250);
+        window.addEventListener("pagehide", function () { clearInterval(iv); });
+      }
+      if (__vttCache[url]) { run(__vttCache[url]); return; }
+      fetch(url).then(function (r) { return r.text(); }).then(function (t) {
+        var cues = parseVtt(t);
+        __vttCache[url] = cues;
+        run(cues);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  window.__attachSubOverlay = attachSubOverlay;
   function ytGeoMap() { try { return read("ytgeo", {}) || {}; } catch (e) { return {}; } }
   function ytGeoSet(id, st) { try { var m = ytGeoMap(); m[id] = st; write("ytgeo", m); } catch (e) {} }
   function ytGeoItems() {
@@ -2142,6 +2202,10 @@
       mountPlayer(document.getElementById("ytHost"), vid, { autoplay: true, start: start, fastQ: true, itemId: itemId,
         onEnded: function () { if (S.autoplayNext && nxt) location.hash = nxt; } });
       window.__LASTVID = vid; window.__LASTITEM = itemId || "";
+      try {
+        var __itSub = (ALLITEMS() || []).filter(function (x) { return x.id === itemId; })[0];
+        if (__itSub && __itSub.subsAr) attachSubOverlay("ytHost", __itSub.subsAr);
+      } catch (e) {}
       if (itemId) trackPos("ytHost", itemId);
       watchPlayer(".player-wrap", vid, itemId || vid);
     };
