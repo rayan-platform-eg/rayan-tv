@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "528";
+  var VER = "529";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -2247,7 +2247,11 @@
     if (!total) {
       return h + '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>مفيش محذوفات</h3><p>أي حاجة تحذفها هتلاقيها هنا وتقدر ترجّعها.</p></div>';
     }
-    h += '<div class="actions" style="margin:10px 0"><button class="btn btn-soft" id="restoreSel" disabled>استرجاع المحدد</button><span class="pill" id="selCount">٠ محدد</span></div>';
+    h += '<div class="actions" style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<label class="pill" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="selAll"> تحديد الكل</label>' +
+      '<button class="btn btn-soft" id="restoreSel" disabled>استرجاع المحدد</button>' +
+      '<button class="btn btn-soft danger" id="purgeSel" disabled>حذف نهائي للمحدد</button>' +
+      '<span class="pill" id="selCount">٠ محدد</span></div>';
     h += '<div class="grid c3 stagger">';
     dtr.forEach(function (it) {
       h += '<div class="p-card tr-card"><div class="poster' + (it.poster ? "" : " ph") + '"' +
@@ -2282,6 +2286,25 @@
         var ps = purgeSet(); ps[pd.getAttribute("data-pdrag")] = 1; write("purge", ps); render();
       }
       return;
+    }
+    var sa = e.target && e.target.closest ? e.target.closest("#selAll") : null;
+    if (sa) {
+      var on = sa.checked;
+      [].slice.call(document.querySelectorAll(".tr-sel")).forEach(function (cb) { cb.checked = on; });
+      var sc = document.getElementById("selCount");
+      if (sc) sc.textContent = arD(on ? document.querySelectorAll(".tr-sel").length : 0) + " محدد";
+      var r1 = document.getElementById("restoreSel"), p1 = document.getElementById("purgeSel");
+      if (r1) r1.disabled = !on; if (p1) p1.disabled = !on;
+      return;
+    }
+    var psel = e.target && e.target.closest ? e.target.closest("#purgeSel") : null;
+    if (psel) {
+      var pids = [].slice.call(document.querySelectorAll(".tr-sel:checked")).map(function (cb) { return cb.value; });
+      if (!pids.length) return;
+      if (!window.confirm("حذف نهائي لـ" + pids.length + " عنصر؟ مش هيرجعوا تاني على الجهاز ده.")) return;
+      var ps2 = purgeSet(), dm2 = delMap();
+      pids.forEach(function (x) { ps2[x] = 1; if (dm2[x]) delete dm2[x]; });
+      write("purge", ps2); write("del", dm2); render(); toast("اتحذفوا نهائي"); return;
     }
     var rs = e.target && e.target.closest ? e.target.closest("#restoreSel") : null;
     if (rs) {
