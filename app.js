@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "604";
+  var VER = "605";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1593,7 +1593,10 @@
       try { it = (ALLITEMS() || []).filter(function (x) { return x.id === itemId; })[0] || null; } catch (e) {}
       var yt = vid || (it && it.yt) || "";
       var back = (it && it.kind === "series") ? "#/series" : (it && it.kind === "play") ? "#/plays" : "#/films";
-      host.innerHTML = '<div class="src-card yt-block">' +
+      var wrapEl = (host.closest ? host.closest(".player-wrap") : null);
+      var box = wrapEl || host;
+      try { if (wrapEl) wrapEl.classList.add("has-card"); } catch (e5) {}
+      box.innerHTML = '<div class="src-card yt-block">' +
         (it && it.poster ? '<div class="sc-poster" style="background-image:url(\'' + esc(it.poster) + '\')"></div>' : "") +
         '<div class="sc-t">مش متاح في مصر على يوتيوب</div>' +
         '<p>يوتيوب رافض يشغّل الفيديو ده من مصر، ومفيش نسخة تانية على الموقع. مش هنعيد المحاولة عشان مايطلعلكش إعلانات على الفاضي.</p>' +
@@ -1601,6 +1604,7 @@
         (yt ? '<a class="btn btn-solid" href="https://www.youtube.com/watch?v=' + yt + '" target="_blank" rel="noopener">افتحه على يوتيوب</a>' : "") +
         '<a class="btn btn-soft" href="' + back + '">رجّعني للمكتبة</a>' +
         '</div></div>';
+      return box;
     } catch (e) {}
   }
   function itemAltList(it) {

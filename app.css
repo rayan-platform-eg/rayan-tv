@@ -799,3 +799,5 @@ html[data-theme="dark"]{--gold:#FFD25C}
 .src-card.yt-block{background:#0A4C8F;color:#fff;border:0}
 .src-card.yt-block .sc-t{color:#fff}
 .src-card.yt-block p{color:#dbe7f7}
+
+.player-wrap.has-card{min-height:0;background:none;padding:0}
