@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "533";
+  var VER = "534";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1066,12 +1066,11 @@
     Object.keys(badMap).forEach(function (k) { var e = badMap[k]; if (!e || !e.t || e.t < badCut) delete badMap[k]; });
     var badTotal = d.items.filter(function (x) { return badMap[x.id]; }).length;
     /* أي عنصر فشلت كل مصادره بيتشال من العرض تلقائيًا — ويرجع من «مش شغال» في الإعدادات */
-    var hideBad = badTotal > 0;
-    if (hideBad) d.items = d.items.filter(function (x) { return !badMap[x.id]; });
+    /* مفيش إخفاء أوتوماتيك نهائي: كل العناصر تفضل ظاهرة، واللي مش شغال جوه بيفتح على يوتيوب */
+    var hideBad = false;
     var badN = badTotal;
     if (badN) {
-      var hideChip = '<div class="chips wrap-chips" style="margin-top:12px"><a class="chip ' + (hideBad ? "on" : "") + '" href="#" data-hidebad="1">' +
-        (hideBad ? "بيخفي اللي مش بيشتغل عندك (" + arD(badN) + ") — رجّعهم" : "اخفِ اللي مش بيشتغل عندي (" + arD(badN) + ")") + "</a></div>";
+      var hideChip = '<div class="chips wrap-chips" style="margin-top:12px"><span class="chip">' + arD(badN) + ' بيفتح على يوتيوب بره الموقع</span></div>';
     } else { var hideChip = ""; }
     var amrTiles = "";
     if (key === "amr-diab") {
@@ -1098,7 +1097,7 @@
     h += '<div class="page-head"><h1>' + esc(d.title) + "</h1><div class=\"sub\"><span>" +
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
       (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span>" +
-      (hideBad && badN ? '<span style="color:#FBBF31">' + arD(badN) + " مخفي (مش بيشتغل عندك)</span>" : "") +
+      (badN ? '<span style="color:#FBBF31">' + arD(badN) + " بيفتح على يوتيوب</span>" : "") +
       "</div></div>" + hideChip + playsFolder + amrTiles;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
