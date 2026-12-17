@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "510";
+  var VER = "511";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -495,7 +495,7 @@
     for (var i = 0; i < rows.length; i++) if (rows[i].cid === id) return rows[(i - 1 + rows.length) % rows.length].cid;
     return rows.length ? rows[rows.length - 1].cid : "";
   }
-  function viewFilms(kind, region, sortBy, dec) {
+  function viewFilms(kind, region, sortBy, dec, fr) {
     kind = kind || "all"; region = region || "all"; sortBy = sortBy || "new"; dec = dec || "all";
     if (kind === "series" || kind === "pick") { location.replace("#/section/" + (kind === "series" ? "series" : "picks")); return '<div class="note">لحظة…</div>'; }
     if (!catalogReady()) {
@@ -521,9 +521,21 @@
       if (kind === "doc") return it.genre === "وثائقي";
       return true;
     });
+    var folderTiles = "";
+    if (kind === "foreign") {
+      var sawAll = ALLITEMS().filter(function (x) { return x.kind === "film" && x.franchise === "saw" && x.geo !== "blocked"; });
+      if (fr === "saw") {
+        list = sawAll.slice().sort(function (a, b) { return (a.ord || 99) - (b.ord || 99); });
+      } else if (sawAll.length) {
+        folderTiles = '<div class="sec-grid stagger" style="margin-top:14px"><a class="sec-big" href="#/films?k=foreign&g=saw" style="--sc:#B3123C">' +
+          '<span class="sb-ico">' + ico("films") + '</span>' +
+          '<span class="sb-name">ساو — السلسلة كاملة</span>' +
+          '<span class="sb-n">' + arD(sawAll.length) + ' أفلام</span></a></div>';
+      }
+    }
     var chips = [], extraChips = [];
     var FILM_TITLES = { arabic: "أفلام مصرية", foreign: "أفلام أجنبية", modern: "أفلام حديثة", classic: "أفلام كلاسيكية", sub: "أفلام مترجمة", doc: "أفلام وثائقية" };
-    var h = '<div class="page-head"><h1>' + (FILM_TITLES[kind] || "أفلام") + '</h1><div class="sub"><span>' + arD(list.length) + ' فيلم · من قنوات رسمية وأرشيفات قانونية</span></div></div>';
+    var h = '<div class="page-head"><h1>' + (fr === "saw" ? "ساو — السلسلة كاملة" : (FILM_TITLES[kind] || "أفلام")) + '</h1><div class="sub"><span>' + arD(list.length) + ' فيلم · من قنوات رسمية وأرشيفات قانونية</span></div></div>';
     h += '<div class="chips wrap-chips" style="margin-top:14px">' + chips.map(function (c) {
       return '<a class="chip ' + (c[0] === kind ? "on" : "") + '" href="#/films' + (c[0] === "all" ? "" : "?k=" + c[0]) + '">' + c[1] + "</a>";
     }).join("") + extraChips.map(function (c) {
@@ -566,6 +578,7 @@
         return sortBy === "old" ? ya - yb : yb - ya;
       });
     }
+    h += folderTiles;
     h += '<div class="live-count" role="status">نتائج الفلتر: ' + arD(list.length) + ' فيلم</div>';
     if (!list.length) return h + '<div class="empty"><h3>مفيش أفلام بالفلاتر دي</h3><a class="btn btn-solid" href="#/films">كل الأفلام</a></div>';
     var shown = list.slice(0, filmShown);
@@ -1436,7 +1449,7 @@
     else if (seg[0] === "bouquet") h = viewBouquet(seg[1]);
     else if (seg[0] === "channels") h = viewChannels(r.q.c);
     else if (seg[0] === "channel") h = viewChannel(seg[1]);
-    else if (seg[0] === "films") h = viewFilms(r.q.k, r.q.r, r.q.o, r.q.d);
+    else if (seg[0] === "films") h = viewFilms(r.q.k, r.q.r, r.q.o, r.q.d, r.q.g);
     else if (seg[0] === "live") h = viewLive();
     else if (seg[0] === "livech") h = viewLiveCh(seg[1]);
     else if (seg[0] === "archive") h = viewArchive(r.q);
