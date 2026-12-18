@@ -1,7 +1,7 @@
 /* Rayan.TV service worker — index.html network-first؛ الملفات اللي عليها ?v= cache-first
    (بتتغير بس لما الإصدار يتغير)، وأي ملف تاني stale-while-revalidate.
    CACHE version is rewritten on every publish from app.js VER (see tools/publish-data.sh). */
-const CACHE = "sahra-v652";
+const CACHE = "sahra-v653";
 const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./data.js", "./manifest.webmanifest", "./fonts/cairo-400.woff2", "./icons/icon-192.png", "./icons/rayan-tv-wordmark.png"];
 
 self.addEventListener("install", function (e) {
