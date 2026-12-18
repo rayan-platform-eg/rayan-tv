@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VER = "649";
+  var VER = "650";
   // خيار مخفي: مشغّل embed/live_stream?channel= . مقفول لحد ما نتأكد إنه بيلعب على موبايل حقيقي
   // من غير شاشة "Sign in to confirm you're not a bot". لما يتفتح، القنوات اللي عندها liveEmbed
   // هتستخدمه بدل الفيديو المثبت، والرابط المثبت يفضل كخطة بديلة.
@@ -1105,6 +1105,46 @@
     if (!d) return notFound();
     var cq = (parseHash().q || {}).c || "all";
     if (d.origin && cq !== "all") d.items = d.items.filter(function (x) { return seriesCountry(x)[0] === cq; });
+    /* فلتر السنة/العقد + صفوف أرشيف رمضان بالسنة — قسم المسلسلات */
+    var seriesFilterUI = "", seriesYearRows = "";
+    if (key === "series" || key === "series-ar") {
+      var qs = parseHash().q || {}, dq = qs.d || "", yq = qs.y || "";
+      var RAMADAN_YEARS = [2023, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2011, 2010, 2009, 2007, 2006];
+      var base = d.items.slice(), decN = {}, yearN = {};
+      base.forEach(function (x) {
+        var y = parseInt(x.year, 10);
+        if (!y) return;
+        var dc = Math.floor(y / 10) * 10;
+        decN[dc] = (decN[dc] || 0) + 1;
+        yearN[y] = (yearN[y] || 0) + 1;
+      });
+      var decs = Object.keys(decN).map(Number).sort(function (a, b) { return b - a; });
+      if (dq && !decN[+dq]) dq = "";
+      if (yq && !yearN[+yq]) yq = "";
+      if (dq) d.items = d.items.filter(function (x) { var y = parseInt(x.year, 10); return y && Math.floor(y / 10) * 10 === +dq; });
+      if (yq) d.items = d.items.filter(function (x) { return String(x.year) === String(+yq); });
+      var sBase = "#/section/" + key;
+      if (yq) d.title = (RAMADAN_YEARS.indexOf(+yq) > -1 ? "رمضان " : "مسلسلات ") + arD(yq);
+      else if (dq) d.title = "مسلسلات · " + arD(dq) + "–" + arD(+dq + 9);
+      seriesFilterUI = '<div class="chips wrap-chips" style="margin-top:12px">' +
+        '<a class="chip ' + (!dq && !yq ? "on" : "") + '" href="' + sBase + '">كل المسلسلات (' + arD(base.length) + ')</a>' +
+        decs.map(function (dc) {
+          return '<a class="chip ' + (+dq === dc ? "on" : "") + '" href="' + sBase + '?d=' + dc + '">' + arD(dc) + "–" + arD(dc + 9) + " (" + arD(decN[dc]) + ")</a>";
+        }).join("") + "</div>";
+      if (dq) {
+        var yl = Object.keys(yearN).map(Number).filter(function (y) { return Math.floor(y / 10) * 10 === +dq; }).sort(function (a, b) { return b - a; });
+        seriesFilterUI += '<div class="chips wrap-chips" style="margin-top:8px">' + yl.map(function (y) {
+          return '<a class="chip ' + (+yq === y ? "on" : "") + '" href="' + sBase + '?d=' + dq + '&y=' + y + '">' + arD(y) + " (" + arD(yearN[y]) + ")</a>";
+        }).join("") + "</div>";
+      }
+      if (!dq && !yq) {
+        seriesYearRows = RAMADAN_YEARS.filter(function (y) { return yearN[y]; }).map(function (y) {
+          var items = base.filter(function (x) { return String(x.year) === String(y); });
+          return row("رمضان " + arD(y), items.slice(0, 12).map(posterCard).join(""),
+            sBase + "?d=" + (Math.floor(y / 10) * 10) + "&y=" + y);
+        }).join("");
+      }
+    }
     var h = '';
     if (false) {
       var cs = seriesCountries(d.origin);
@@ -1154,8 +1194,9 @@
       (d.chs.length ? d.chs.length + " قناة" : "") + (d.chs.length && d.items.length ? " · " : "") +
       (d.items.length ? arD(d.items.length) + " عنوان" : "") + "</span>" +
       (badN ? '<span style="color:#FBBF31">' + arD(badN) + " بيفتح على يوتيوب</span>" : "") +
-      "</div></div>" + hideChip + playsFolder + amrTiles;
+      "</div></div>" + hideChip + playsFolder + amrTiles + seriesFilterUI;
     if (d.chs.length) h += '<div class="grid c2 stagger" style="margin-top:14px">' + d.chs.map(chTile).join("") + "</div>";
+    h += seriesYearRows;
     if (d.items.length) h += '<div class="grid ' + (key === "series" || key === "series-ar" || key === "picks" ? "c2" : "c3") + ' stagger" style="margin-top:14px">' + d.items.map(posterCard).join("") + "</div>";
     if (!d.chs.length && !d.items.length && !amrTiles) {
       h += '<div class="empty"><div class="em-ico">' + ico("films") + '</div><h3>القسم ده فاضي دلوقتي</h3>' +
